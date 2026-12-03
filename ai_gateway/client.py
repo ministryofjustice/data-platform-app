@@ -8,7 +8,11 @@ import httpx
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
-from ai_gateway.exceptions import AIGatewayAPIError, AIGatewayTransportError
+from ai_gateway.exceptions import (
+    AIGatewayAPIError,
+    AIGatewayResponseError,
+    AIGatewayTransportError,
+)
 
 
 class AIGatewayClient:
@@ -124,6 +128,24 @@ class AIGatewayClient:
         """Return the raw model info from the v1 models endpoint."""
         data = self._request("GET", "/v1/model/info")
         return cast("list[dict[str, Any]]", data.get("data", []))
+
+    def list_model_deprecations(self) -> list[dict[str, Any]]:
+        """Return models from all retirement schedule categories."""
+        data = self._request("GET", "/model/deprecations")
+        if not isinstance(data, dict):
+            raise AIGatewayResponseError("Invalid model deprecations response: expected an object")
+
+        models = []
+        for category in ("deprecated", "imminent", "upcoming"):
+            entries = data.get(category)
+            if not isinstance(entries, list) or not all(
+                isinstance(item, dict) for item in entries
+            ):
+                raise AIGatewayResponseError(
+                    f"Invalid model deprecations response: {category} must be a list of objects"
+                )
+            models.extend(entries)
+        return models
 
     def create_team(self, team_alias: str, access_group_ids: list[str] | None = None) -> str:
         """Create a team with alias ``team_alias`` and return its generated team id."""
