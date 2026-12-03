@@ -233,7 +233,7 @@ acceptance can still cause a duplicate on retry.
 The existing Notify template must have placeholders `model_name`, `model-ID`, `provider_name`,
 `date`, `project_name`, `project_url`, and a standalone `api_keys` placeholder for the complete
 Markdown bullet list of linked key names. Replace the single-key placeholders in the deployed
-template with `((api_keys))`, leaving blank lines around it, and use Notify's preview or a test
+template with `((api_keys))`, leaving empty lines around it, and use Notify's preview or a test
 email to verify multiple links before enabling the job. The model name and provider are obtained
 from gateway metadata; missing or conflicting provider metadata is reported as an error.
 
