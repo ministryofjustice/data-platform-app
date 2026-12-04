@@ -139,7 +139,11 @@ app:
         secretKeyRef:
           name: app-secrets
           key: notify-model-deprecation-template-id
-          optional: true
+    - name: NOTIFY_MODEL_DEPRECATION_TEMPLATE_ID
+      valueFrom:
+        secretKeyRef:
+          name: app-secrets
+          key: notify-model-deprecation-template-id
 
     # override per environment in modernisation-platform-environments
     - name: GOOGLE_ANALYTICS_ID
