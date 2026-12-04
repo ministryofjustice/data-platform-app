@@ -20,3 +20,7 @@ class AIGatewayTransportError(AIGatewayError):
     def __init__(self, message: str) -> None:
         self.message = message
         super().__init__(f"AI Gateway transport failure: {message}")
+
+
+class AIGatewayResponseError(AIGatewayError):
+    """Raised when an AI Gateway response does not meet the expected contract."""

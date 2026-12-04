@@ -5,7 +5,11 @@ import pytest
 from django.core.exceptions import ImproperlyConfigured
 
 from ai_gateway.client import AIGatewayClient
-from ai_gateway.exceptions import AIGatewayAPIError, AIGatewayTransportError
+from ai_gateway.exceptions import (
+    AIGatewayAPIError,
+    AIGatewayResponseError,
+    AIGatewayTransportError,
+)
 
 
 def build_client(handler):
@@ -21,6 +25,37 @@ def build_client(handler):
         master_key="sk-test-master-key",
         client=http_client,
     )
+
+
+class TestListModelDeprecations:
+    def test_returns_all_categories(self):
+        def handler(request):
+            assert request.method == "GET"
+            assert request.url.path == "/model/deprecations"
+            return httpx.Response(
+                200,
+                json={
+                    "deprecated": [{"model_name": "old"}],
+                    "imminent": [{"model_name": "soon"}],
+                    "upcoming": [{"model_name": "future"}],
+                },
+            )
+
+        assert build_client(handler).list_model_deprecations() == [
+            {"model_name": "old"},
+            {"model_name": "soon"},
+            {"model_name": "future"},
+        ]
+
+    @pytest.mark.parametrize(
+        "body",
+        [[], {}, {"deprecated": [], "imminent": [], "upcoming": [None]}],
+    )
+    def test_rejects_malformed_response(self, body):
+        client = build_client(lambda request: httpx.Response(200, json=body))
+
+        with pytest.raises(AIGatewayResponseError, match="Invalid model deprecations response"):
+            client.list_model_deprecations()
 
 
 class TestCreateTeam:
