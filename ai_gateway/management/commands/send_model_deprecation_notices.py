@@ -30,6 +30,9 @@ class Command(BaseCommand):
                 self.stdout.write("No model deprecations found.")
                 return
             catalogue = client.list_models_v1_info() if entries else []
+            if not catalogue:
+                self.stdout.write("No models in catalogue")
+                return
         except AIGatewayError as error:
             raise CommandError(f"Failed to retrieve model deprecations: {error}") from error
         finally:
