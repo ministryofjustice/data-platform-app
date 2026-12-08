@@ -5,7 +5,10 @@ import pytest
 from django.core.exceptions import ImproperlyConfigured
 
 from ai_gateway.client import AIGatewayClient
-from ai_gateway.exceptions import AIGatewayAPIError, AIGatewayTransportError
+from ai_gateway.exceptions import (
+    AIGatewayAPIError,
+    AIGatewayTransportError,
+)
 
 
 def build_client(handler):
@@ -21,6 +24,27 @@ def build_client(handler):
         master_key="sk-test-master-key",
         client=http_client,
     )
+
+
+class TestListModelDeprecations:
+    def test_returns_all_categories(self):
+        def handler(request):
+            assert request.method == "GET"
+            assert request.url.path == "/v1/model/deprecations"
+            return httpx.Response(
+                200,
+                json={
+                    "deprecated": [{"model_name": "old"}],
+                    "imminent": [{"model_name": "soon"}],
+                    "upcoming": [{"model_name": "future"}],
+                },
+            )
+
+        assert build_client(handler).list_model_deprecations() == [
+            {"model_name": "old"},
+            {"model_name": "soon"},
+            {"model_name": "future"},
+        ]
 
 
 class TestCreateTeam:
