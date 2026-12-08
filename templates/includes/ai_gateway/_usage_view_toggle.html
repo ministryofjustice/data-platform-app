@@ -6,6 +6,7 @@
   Expects:
     param_name - the query param this toggle controls, e.g. "daily_view"
     current_view - "table" or "chart"
+    usage_label - label for the usage being toggled (e.g. "Daily spend")
 {% endcomment %}
 <div class="govuk-radios govuk-radios--inline govuk-radios--small app-view-toggle">
   <div class="govuk-radios__item">
@@ -15,7 +16,9 @@
            type="radio"
            value="table"
            {% if current_view != 'chart' %}checked{% endif %}>
-    <label class="govuk-label govuk-radios__label" for="{{ param_name }}-table">Table</label>
+    <label class="govuk-label govuk-radios__label" for="{{ param_name }}-table">
+      {% if usage_label %}Table for {{ usage_label }}{% else %}Table{% endif %}
+    </label>
   </div>
   <div class="govuk-radios__item">
     <input class="govuk-radios__input"
@@ -24,6 +27,8 @@
            type="radio"
            value="chart"
            {% if current_view == 'chart' %}checked{% endif %}>
-    <label class="govuk-label govuk-radios__label" for="{{ param_name }}-chart">Chart</label>
+    <label class="govuk-label govuk-radios__label" for="{{ param_name }}-chart">
+      {% if usage_label %}Chart for {{ usage_label }}{% else %}Chart{% endif %}
+    </label>
   </div>
 </div>

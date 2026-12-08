@@ -17,7 +17,7 @@
     <div class="govuk-tabs app-usage-tabs" data-module="govuk-tabs">
       <ul class="govuk-tabs__list">
         <li class="govuk-tabs__list-item govuk-tabs__list-item--selected">
-          <a class="govuk-tabs__tab" href="#overview">Overview</a>
+          <a class="govuk-tabs__tab" href="#overview">Usage overview</a>
         </li>
         <li class="govuk-tabs__list-item">
           <a class="govuk-tabs__tab" href="#spend-per-key">Usage by API key</a>
@@ -77,8 +77,8 @@
           {% if overview_data.budget_alert_threshold and not show_budget_limit_banner %}
             {% include "includes/ai_gateway/_usage_budget_banner.html" with threshold=overview_data.budget_alert_threshold only %}
           {% endif %}
-          {% include "includes/ai_gateway/_usage_spend_section.html" with heading="Daily usage" heading_level="h4" column_label="Date" rows=overview_data.daily_spend_preview chart_name=overview_data.daily_chart_name chart_data=overview_data.daily_chart_data chart_label=overview_data.daily_chart_label requests_chart_name=overview_data.daily_requests_chart_name requests_chart_data=overview_data.daily_requests_chart_data requests_chart_label=overview_data.daily_requests_chart_label show_all=overview_data.daily_show_all empty_message="No spend recorded for this month." only %}
-          {% include "includes/ai_gateway/_usage_spend_section.html" with heading="Monthly usage" heading_level="h4" column_label="Month" rows=overview_data.monthly_spend_rows chart_name=overview_data.monthly_chart_name chart_data=overview_data.monthly_chart_data chart_label="Monthly spend" requests_chart_name=overview_data.monthly_requests_chart_name requests_chart_data=overview_data.monthly_requests_chart_data requests_chart_label=overview_data.monthly_requests_chart_label empty_message="No spend recorded yet." only %}
+          {% include "includes/ai_gateway/_usage_spend_section.html" with heading="Daily usage" heading_level="h4" column_label="Date" rows=overview_data.daily_spend_preview chart_name=overview_data.daily_chart_name chart_data=overview_data.daily_chart_data chart_label=overview_data.daily_chart_label requests_chart_name=overview_data.daily_requests_chart_name requests_chart_data=overview_data.daily_requests_chart_data requests_chart_label=overview_data.daily_requests_chart_label show_all=overview_data.daily_show_all empty_message="No spend recorded for this month." usage_label="daily usage" only %}
+          {% include "includes/ai_gateway/_usage_spend_section.html" with heading="Monthly usage" heading_level="h4" column_label="Month" rows=overview_data.monthly_spend_rows chart_name=overview_data.monthly_chart_name chart_data=overview_data.monthly_chart_data chart_label="Monthly spend" requests_chart_name=overview_data.monthly_requests_chart_name requests_chart_data=overview_data.monthly_requests_chart_data requests_chart_label=overview_data.monthly_requests_chart_label empty_message="No spend recorded yet." usage_label="monthly usage" only %}
         {% endif %}
         <div class="govuk-grid-row govuk-!-margin-bottom-2">
           <div class="govuk-grid-column-full">
