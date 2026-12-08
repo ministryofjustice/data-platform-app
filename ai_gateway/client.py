@@ -10,7 +10,6 @@ from django.core.exceptions import ImproperlyConfigured
 
 from ai_gateway.exceptions import (
     AIGatewayAPIError,
-    AIGatewayResponseError,
     AIGatewayTransportError,
 )
 
@@ -131,20 +130,10 @@ class AIGatewayClient:
 
     def list_model_deprecations(self) -> list[dict[str, Any]]:
         """Return models from all retirement schedule categories."""
-        data = self._request("GET", "/model/deprecations")
-        if not isinstance(data, dict):
-            raise AIGatewayResponseError("Invalid model deprecations response: expected an object")
-
+        data = self._request("GET", "/v1/model/deprecations")
         models = []
         for category in ("deprecated", "imminent", "upcoming"):
-            entries = data.get(category)
-            if not isinstance(entries, list) or not all(
-                isinstance(item, dict) for item in entries
-            ):
-                raise AIGatewayResponseError(
-                    f"Invalid model deprecations response: {category} must be a list of objects"
-                )
-            models.extend(entries)
+            models.extend(data[category])
         return models
 
     def create_team(self, team_alias: str, access_group_ids: list[str] | None = None) -> str:

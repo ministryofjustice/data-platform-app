@@ -26,6 +26,9 @@ class Command(BaseCommand):
         client = AIGatewayClient.from_settings()
         try:
             entries = client.list_model_deprecations()
+            if not entries:
+                self.stdout.write("No model deprecations found.")
+                return
             catalogue = client.list_models_v1_info() if entries else []
         except AIGatewayError as error:
             raise CommandError(f"Failed to retrieve model deprecations: {error}") from error
@@ -37,92 +40,35 @@ class Command(BaseCommand):
         schedules = {}
         invalid_models = set()
         for entry in entries:
-            model_name = entry.get("model_name")
-            deprecation_date = entry.get("deprecation_date")
-            provider = entry.get("litellm_provider")
-            try:
-                if not isinstance(model_name, str) or not model_name or len(model_name) > 512:
-                    raise ValueError(
-                        "model_name must be a non-empty identifier of at most 512 characters"
-                    )
-                if not isinstance(deprecation_date, str):
-                    raise ValueError(f"Missing deprecation date for {model_name}")
-                retirement_date = date.fromisoformat(deprecation_date)
-                if deprecation_date != retirement_date.isoformat():
-                    raise ValueError(f"Invalid deprecation date for {model_name}")
-                if provider is not None and not isinstance(provider, str):
-                    raise ValueError(f"Invalid provider for {model_name}")
-            except ValueError as error:
-                failed += 1
-                self.stderr.write(self.style.ERROR(str(error)))
-                if isinstance(model_name, str):
-                    invalid_models.add(model_name)
-                continue
-
-            schedule = (retirement_date, provider or "")
-            if model_name in schedules and schedules[model_name] != schedule:
+            model_name = entry["model_name"]
+            deprecation_date = entry["deprecation_date"]
+            retirement_date = date.fromisoformat(deprecation_date)
+            if model_name in schedules and schedules[model_name] != retirement_date:
                 invalid_models.add(model_name)
                 failed += 1
                 self.stderr.write(
                     self.style.ERROR(f"Conflicting deprecation entries for {model_name}")
                 )
             else:
-                schedules[model_name] = schedule
+                schedules[model_name] = retirement_date
 
-        catalogue_by_name = defaultdict(list)
+        catalogue_by_name = {}
         for item in catalogue:
-            if not isinstance(item, dict) or not isinstance(item.get("model_name"), str):
-                raise CommandError("Invalid model catalogue response")
-            catalogue_by_name[item["model_name"]].append(item)
+            catalogue_by_name[item["model_name"]] = item
 
         affected = defaultdict(dict)
         for key in Key.objects.select_related("project").order_by("pk"):
-            if not isinstance(key.models, list) or not all(
-                isinstance(identifier, str) for identifier in key.models
-            ):
-                failed += 1
-                self.stderr.write(self.style.ERROR(f"Invalid model snapshot for key {key.pk}"))
-                continue
             for model_name in set(key.models) & schedules.keys():
                 if model_name not in invalid_models:
                     affected[model_name][key.project_id] = key.project
 
         for model_name, projects in affected.items():
-            retirement_date, feed_provider = schedules[model_name]
-            names = set()
-            providers = set()
-            invalid_metadata = False
-            for item in catalogue_by_name[model_name]:
-                params = item.get("litellm_params", {})
-                if not isinstance(params, dict):
-                    invalid_metadata = True
-                    break
-                name = params.get("ai_model_name")
-                provider = params.get("ai_model_provider")
-                if (name and not isinstance(name, str)) or (
-                    provider and not isinstance(provider, str)
-                ):
-                    invalid_metadata = True
-                    break
-                if name:
-                    names.add(name)
-                if provider:
-                    providers.add(provider)
-            if (
-                invalid_metadata
-                or len(names) > 1
-                or len(providers) > 1
-                or (not providers and not feed_provider)
-            ):
-                failed += 1
-                self.stderr.write(
-                    self.style.ERROR(f"Missing or conflicting model metadata for {model_name}")
-                )
-                continue
+            retirement_date = schedules[model_name]
+            params = catalogue_by_name[model_name]["litellm_params"]
             model = ModelDeprecation(
                 identifier=model_name,
-                name=next(iter(names), model_name),
-                provider=next(iter(providers), feed_provider),
+                name=params["ai_model_name"],
+                provider=params["ai_model_provider"],
                 retirement_date=retirement_date,
             )
             for project in projects.values():

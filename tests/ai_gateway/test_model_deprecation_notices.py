@@ -190,32 +190,6 @@ class TestModelDeprecationNotices:
         call_command("send_model_deprecation_notices")
         assert notify.send_email.call_count == 1
 
-    def test_missing_provider_is_reported_without_sending(self, key, deprecation_services):
-        gateway, notify = deprecation_services
-        gateway.list_models_v1_info.return_value = []
-        with pytest.raises(CommandError, match="Failed 1"):
-            call_command("send_model_deprecation_notices")
-        notify.send_email.assert_not_called()
-
-    def test_bad_catalogue_metadata_does_not_block_another_model(
-        self, project, key, deprecation_services
-    ):
-        gateway, notify = deprecation_services
-        gateway.list_model_deprecations.return_value.append(
-            {"model_name": "bad", "deprecation_date": "2026-01-01", "litellm_provider": "Example"}
-        )
-        gateway.list_models_v1_info.return_value.append(
-            {"model_name": "bad", "litellm_params": "invalid"}
-        )
-        key.models.append("bad")
-        key.save()
-
-        with pytest.raises(CommandError, match="Failed 1"):
-            call_command("send_model_deprecation_notices")
-
-        notify.send_email.assert_called_once()
-        assert notify.send_email.call_args.kwargs["personalisation"]["model-ID"] == "gpt-4"
-
     def test_sent_member_is_not_resent_after_rejoining_or_losing_email(
         self, project, key, deprecation_services
     ):
@@ -227,28 +201,6 @@ class TestModelDeprecationNotices:
         project.owner.email = ""
         project.owner.save()
         call_command("send_model_deprecation_notices")
-        notify.send_email.assert_called_once()
-
-    def test_uses_feed_provider_when_catalogue_does_not_contain_model(
-        self, project, key, deprecation_services
-    ):
-        gateway, notify = deprecation_services
-        gateway.list_model_deprecations.return_value[0]["litellm_provider"] = "Example"
-        gateway.list_models_v1_info.return_value = []
-        call_command("send_model_deprecation_notices")
-        personalisation = notify.send_email.call_args.kwargs["personalisation"]
-        assert personalisation["provider_name"] == "Example"
-        assert personalisation["model_name"] == "gpt-4"
-
-    def test_invalid_entry_does_not_block_independent_model(
-        self, project, key, deprecation_services
-    ):
-        gateway, notify = deprecation_services
-        gateway.list_model_deprecations.return_value.append(
-            {"model_name": "bad", "deprecation_date": "not-a-date"}
-        )
-        with pytest.raises(CommandError, match="Failed 1"):
-            call_command("send_model_deprecation_notices")
         notify.send_email.assert_called_once()
 
     def test_conflicting_dates_do_not_send(self, key, deprecation_services):

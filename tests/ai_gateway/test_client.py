@@ -7,7 +7,6 @@ from django.core.exceptions import ImproperlyConfigured
 from ai_gateway.client import AIGatewayClient
 from ai_gateway.exceptions import (
     AIGatewayAPIError,
-    AIGatewayResponseError,
     AIGatewayTransportError,
 )
 
@@ -31,7 +30,7 @@ class TestListModelDeprecations:
     def test_returns_all_categories(self):
         def handler(request):
             assert request.method == "GET"
-            assert request.url.path == "/model/deprecations"
+            assert request.url.path == "/v1/model/deprecations"
             return httpx.Response(
                 200,
                 json={
@@ -46,16 +45,6 @@ class TestListModelDeprecations:
             {"model_name": "soon"},
             {"model_name": "future"},
         ]
-
-    @pytest.mark.parametrize(
-        "body",
-        [[], {}, {"deprecated": [], "imminent": [], "upcoming": [None]}],
-    )
-    def test_rejects_malformed_response(self, body):
-        client = build_client(lambda request: httpx.Response(200, json=body))
-
-        with pytest.raises(AIGatewayResponseError, match="Invalid model deprecations response"):
-            client.list_model_deprecations()
 
 
 class TestCreateTeam:

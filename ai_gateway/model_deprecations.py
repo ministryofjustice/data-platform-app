@@ -54,7 +54,7 @@ def send_model_deprecation_notification(
     deprecated_keys = [
         key
         for key in project.ai_gateway_keys.select_related("project").order_by("name", "pk")
-        if isinstance(key.models, list) and model.identifier in key.models
+        if model.identifier in key.models
     ]
     if not deprecated_keys:
         return False
