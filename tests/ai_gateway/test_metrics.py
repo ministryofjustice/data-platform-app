@@ -228,7 +228,7 @@ class TestAdoptionMetricsService:
             {"business_unit": "Operations", "projects": 1},
         ]
 
-    def test_reporting_date_limits_daily_trends_but_not_totals(
+    def test_reporting_date_limits_all_adoption_metrics(
         self, user, non_project_user, project, business_unit
     ):
         later_project = baker.make(Project, business_unit=business_unit)
@@ -242,7 +242,7 @@ class TestAdoptionMetricsService:
         result = AdoptionMetricsService().get_metrics(date(2026, 8, 1))
 
         assert result == {
-            "totals": {"users": 1, "projects": 1},
+            "totals": {"users": 0, "projects": 0},
             "daily": [
                 {
                     "date": "2026-07-31",
@@ -259,9 +259,7 @@ class TestAdoptionMetricsService:
                     "total_projects": 0,
                 },
             ],
-            "projects_by_business_unit": [
-                {"business_unit": "Example Business Unit", "projects": 1}
-            ],
+            "projects_by_business_unit": [],
         }
 
 

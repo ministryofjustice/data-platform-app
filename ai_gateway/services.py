@@ -1153,11 +1153,7 @@ class AdoptionMetricsService:
     """Produce user and project adoption metrics."""
 
     def get_metrics(self, reporting_date: date | None = None) -> dict[str, Any]:
-        """Return adoption totals from METRICS_START_DATE and daily trends through reporting_date.
-
-        Totals and business unit counts include future-dated records, but exclude records before
-        METRICS_START_DATE.
-        """
+        """Return adoption metrics for METRICS_START_DATE up to the reporting_date."""
         reporting_date = reporting_date or timezone.localdate()
         if reporting_date < METRICS_START_DATE:
             raise ValueError(
@@ -1165,42 +1161,45 @@ class AdoptionMetricsService:
                 f" {METRICS_START_DATE}"
             )
 
-        user_counts = self._get_daily_user_counts()
-        project_counts = self._get_daily_project_counts()
+        user_counts = self._get_daily_user_counts(reporting_date)
+        project_counts = self._get_daily_project_counts(reporting_date)
         return {
             "totals": {
                 "users": sum(user_counts.values()),
                 "projects": sum(project_counts.values()),
             },
             "daily": self._get_daily_adoption(user_counts, project_counts, reporting_date),
-            "projects_by_business_unit": self._get_projects_by_business_unit(),
+            "projects_by_business_unit": self._get_projects_by_business_unit(reporting_date),
         }
 
     @staticmethod
-    def _get_daily_user_counts() -> dict[date, int]:
+    def _get_daily_user_counts(reporting_date: date) -> dict[date, int]:
         return {
             row["day"]: row["total"]
             for row in User.objects.annotate(day=TruncDate("date_joined"))
-            .filter(day__gte=METRICS_START_DATE)
+            .filter(day__gte=METRICS_START_DATE, day__lte=reporting_date)
             .values("day")
             .annotate(total=Count("pk"))
         }
 
     @staticmethod
-    def _get_daily_project_counts() -> dict[date, int]:
+    def _get_daily_project_counts(reporting_date: date) -> dict[date, int]:
         return {
             row["day"]: row["total"]
             for row in Project.objects.annotate(day=TruncDate("created"))
-            .filter(day__gte=METRICS_START_DATE)
+            .filter(day__gte=METRICS_START_DATE, day__lte=reporting_date)
             .values("day")
             .annotate(total=Count("pk"))
         }
 
     @staticmethod
-    def _get_projects_by_business_unit() -> list[dict[str, Any]]:
+    def _get_projects_by_business_unit(reporting_date: date) -> list[dict[str, Any]]:
         return [
             {"business_unit": row["business_unit__name"], "projects": row["total"]}
-            for row in Project.objects.filter(created__date__gte=METRICS_START_DATE)
+            for row in Project.objects.filter(
+                created__date__gte=METRICS_START_DATE,
+                created__date__lte=reporting_date,
+            )
             .values("business_unit__name")
             .annotate(total=Count("pk"))
             .order_by("business_unit__name")
