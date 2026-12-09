@@ -6,7 +6,7 @@ import calendar
 import secrets
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from math import isfinite
@@ -41,7 +41,7 @@ BUDGET_ALERT_THRESHOLDS = [90, 50]
 _ESTIMATE_TOO_LARGE = (
     "The estimated cost is too large to calculate. Enter smaller token or request values."
 )
-METRICS_USAGE_START_DATE = date(2026, 8, 1)
+METRICS_START_DATE = date(2026, 7, 31)
 # LiteLLM limits the difference between aggregated endpoint dates to 400 days.
 METRICS_MAX_AGGREGATED_DATE_SPAN = timedelta(days=400)
 
@@ -1120,15 +1120,11 @@ class MetricTotals:
 class UsageAggregation:
     """Usage totals accumulated for one reporting period."""
 
-    daily: dict[date, MetricTotals] = field(default_factory=dict)
-    overall: MetricTotals = field(default_factory=MetricTotals)
-    models: defaultdict[str, MetricTotals] = field(
-        default_factory=lambda: defaultdict(MetricTotals)
-    )
-    families: defaultdict[str, MetricTotals] = field(
-        default_factory=lambda: defaultdict(MetricTotals)
-    )
-    business_units: dict[str, MetricTotals] = field(default_factory=dict)
+    daily: dict[date, MetricTotals]
+    overall: MetricTotals
+    models: defaultdict[str, MetricTotals]
+    families: defaultdict[str, MetricTotals]
+    business_units: dict[str, MetricTotals]
 
     @classmethod
     def for_period(
@@ -1137,12 +1133,18 @@ class UsageAggregation:
         end_date: date,
         business_units: Iterable[str],
     ) -> Self:
+        """
+        Create a UsageAggregation instance for the specified reporting period and business units.
+        """
         day_count = (end_date - start_date).days + 1
 
         return cls(
             daily={
                 start_date + timedelta(days=offset): MetricTotals() for offset in range(day_count)
             },
+            overall=MetricTotals(),
+            models=defaultdict(MetricTotals),
+            families=defaultdict(MetricTotals),
             business_units={name: MetricTotals() for name in business_units},
         )
 
@@ -1151,11 +1153,18 @@ class AdoptionMetricsService:
     """Produce user and project adoption metrics."""
 
     def get_metrics(self, reporting_date: date | None = None) -> dict[str, Any]:
-        """Return all-time totals and business units, with daily trends through reporting_date.
+        """Return adoption totals from METRICS_START_DATE and daily trends through reporting_date.
 
-        Totals and business unit counts include future-dated records; daily trends do not.
+        Totals and business unit counts include future-dated records, but exclude records before
+        METRICS_START_DATE.
         """
         reporting_date = reporting_date or timezone.localdate()
+        if reporting_date < METRICS_START_DATE:
+            raise ValueError(
+                f"Reporting date {reporting_date} is before the start of metrics period"
+                f" {METRICS_START_DATE}"
+            )
+
         user_counts = self._get_daily_user_counts()
         project_counts = self._get_daily_project_counts()
         return {
@@ -1172,6 +1181,7 @@ class AdoptionMetricsService:
         return {
             row["day"]: row["total"]
             for row in User.objects.annotate(day=TruncDate("date_joined"))
+            .filter(day__gte=METRICS_START_DATE)
             .values("day")
             .annotate(total=Count("pk"))
         }
@@ -1181,6 +1191,7 @@ class AdoptionMetricsService:
         return {
             row["day"]: row["total"]
             for row in Project.objects.annotate(day=TruncDate("created"))
+            .filter(day__gte=METRICS_START_DATE)
             .values("day")
             .annotate(total=Count("pk"))
         }
@@ -1189,7 +1200,8 @@ class AdoptionMetricsService:
     def _get_projects_by_business_unit() -> list[dict[str, Any]]:
         return [
             {"business_unit": row["business_unit__name"], "projects": row["total"]}
-            for row in Project.objects.values("business_unit__name")
+            for row in Project.objects.filter(created__date__gte=METRICS_START_DATE)
+            .values("business_unit__name")
             .annotate(total=Count("pk"))
             .order_by("business_unit__name")
         ]
@@ -1198,12 +1210,8 @@ class AdoptionMetricsService:
     def _get_daily_adoption(
         user_counts: dict[date, int], project_counts: dict[date, int], reporting_date: date
     ) -> list[dict[str, Any]]:
-        dates = user_counts.keys() | project_counts.keys()
-        if not dates:
-            return []
-
         daily = []
-        current_date = min(dates)
+        current_date = METRICS_START_DATE
         total_users = 0
         total_projects = 0
         while current_date <= reporting_date:
@@ -1237,10 +1245,10 @@ class UsageMetricsService(BaseService):
     def get_metrics(self, reporting_date: date | None = None) -> dict[str, Any]:
         """Return daily and grouped usage for teams managed by this application."""
         reporting_date = reporting_date or timezone.localdate()
-        if reporting_date < METRICS_USAGE_START_DATE:
+        if reporting_date < METRICS_START_DATE:
             raise ValueError(
-                f"Reporting date {reporting_date} is before the start of metrics usage period"
-                f" {METRICS_USAGE_START_DATE}"
+                f"Reporting date {reporting_date} is before the start of metrics period"
+                f" {METRICS_START_DATE}"
             )
 
         teams = dict(
@@ -1251,19 +1259,19 @@ class UsageMetricsService(BaseService):
         team_ids = list(teams.keys())
         business_units = list(dict.fromkeys(teams.values()))
         aggregation = UsageAggregation.for_period(
-            METRICS_USAGE_START_DATE,
+            METRICS_START_DATE,
             reporting_date,
             business_units,
         )
 
-        start_date = METRICS_USAGE_START_DATE.isoformat()
+        start_date = METRICS_START_DATE.isoformat()
         end_date = reporting_date.isoformat()
 
         if not team_ids:
             return self._format_usage_metrics(start_date, end_date, {}, aggregation)
 
         model_families = self._get_model_families()
-        window_start = METRICS_USAGE_START_DATE
+        window_start = METRICS_START_DATE
         while window_start <= reporting_date:
             window_end = min(window_start + METRICS_MAX_AGGREGATED_DATE_SPAN, reporting_date)
             activity = self._client.team_daily_activity_aggregated(

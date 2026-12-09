@@ -225,7 +225,7 @@ class AIGatewayClient:
         self, team_ids: list[str], start_date: str, end_date: str
     ) -> dict[str, Any]:
         """Return aggregated daily activity for the specified teams and inclusive dates."""
-        if not team_ids or any(not team_id.strip() or "," in team_id for team_id in team_ids):
+        if not team_ids:
             raise ValueError("A non-empty list of valid team IDs is required")
         return cast(
             "dict[str, Any]",

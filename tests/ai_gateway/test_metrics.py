@@ -148,11 +148,29 @@ class TestAdoptionMetricsService:
     def test_empty_adoption(self, db, settings):
         settings.AI_GATEWAY_URL = ""
         settings.AI_GATEWAY_MASTER_KEY = ""
+        zero_day = {
+            "new_users": 0,
+            "total_users": 0,
+            "new_projects": 0,
+            "total_projects": 0,
+        }
         assert AdoptionMetricsService().get_metrics(date(2026, 8, 2)) == {
             "totals": {"users": 0, "projects": 0},
-            "daily": [],
+            "daily": [
+                {"date": "2026-07-31", **zero_day},
+                {"date": "2026-08-01", **zero_day},
+                {"date": "2026-08-02", **zero_day},
+            ],
             "projects_by_business_unit": [],
         }
+
+    def test_reporting_date_before_start_is_rejected(self):
+        with pytest.raises(ValueError) as error:
+            AdoptionMetricsService().get_metrics(date(2026, 7, 30))
+
+        assert str(error.value) == (
+            "Reporting date 2026-07-30 is before the start of metrics period 2026-07-31"
+        )
 
     def test_adoption_totals_and_daily_trends(
         self, user, non_project_user, project, business_unit, django_assert_num_queries
@@ -176,6 +194,13 @@ class TestAdoptionMetricsService:
 
         assert result["totals"] == {"users": 2, "projects": 2}
         assert result["daily"] == [
+            {
+                "date": "2026-07-31",
+                "new_users": 0,
+                "total_users": 0,
+                "new_projects": 0,
+                "total_projects": 0,
+            },
             {
                 "date": "2026-08-01",
                 "new_users": 1,
@@ -207,30 +232,35 @@ class TestAdoptionMetricsService:
         self, user, non_project_user, project, business_unit
     ):
         later_project = baker.make(Project, business_unit=business_unit)
-        early_date = timezone.make_aware(datetime(2026, 8, 1))
+        before_start_date = timezone.make_aware(datetime(2026, 7, 30))
         later_date = timezone.make_aware(datetime(2026, 8, 3))
-        User.objects.filter(pk=user.pk).update(date_joined=early_date)
+        User.objects.filter(pk=user.pk).update(date_joined=before_start_date)
         User.objects.filter(pk=non_project_user.pk).update(date_joined=later_date)
-        Project.objects.filter(pk=project.pk).update(
-            created=early_date, business_unit=business_unit
-        )
+        Project.objects.filter(pk=project.pk).update(created=before_start_date)
         Project.objects.filter(pk=later_project.pk).update(created=later_date)
 
         result = AdoptionMetricsService().get_metrics(date(2026, 8, 1))
 
         assert result == {
-            "totals": {"users": 2, "projects": 2},
+            "totals": {"users": 1, "projects": 1},
             "daily": [
                 {
+                    "date": "2026-07-31",
+                    "new_users": 0,
+                    "total_users": 0,
+                    "new_projects": 0,
+                    "total_projects": 0,
+                },
+                {
                     "date": "2026-08-01",
-                    "new_users": 1,
-                    "total_users": 1,
-                    "new_projects": 1,
-                    "total_projects": 1,
-                }
+                    "new_users": 0,
+                    "total_users": 0,
+                    "new_projects": 0,
+                    "total_projects": 0,
+                },
             ],
             "projects_by_business_unit": [
-                {"business_unit": "Example Business Unit", "projects": 2}
+                {"business_unit": "Example Business Unit", "projects": 1}
             ],
         }
 
@@ -261,7 +291,7 @@ class TestUsageMetricsService:
         gateway_client.list_models_v1_info.assert_called_once_with()
         gateway_client.team_daily_activity_aggregated.assert_called_once_with(
             team_ids=["team-xyz", "operations-team"],
-            start_date="2026-08-01",
+            start_date="2026-07-31",
             end_date="2026-08-02",
         )
         zero = {
@@ -291,9 +321,13 @@ class TestUsageMetricsService:
             "spend": 0.0,
         }
         assert result == {
-            "period": {"start_date": "2026-08-01", "end_date": "2026-08-02"},
+            "period": {"start_date": "2026-07-31", "end_date": "2026-08-02"},
             "totals": zero,
-            "daily": [{"date": "2026-08-01", **zero}, {"date": "2026-08-02", **zero}],
+            "daily": [
+                {"date": "2026-07-31", **zero},
+                {"date": "2026-08-01", **zero},
+                {"date": "2026-08-02", **zero},
+            ],
             "by_model": [],
             "by_model_family": [],
             "by_business_unit": [],
@@ -379,9 +413,10 @@ class TestUsageMetricsService:
             "tokens": 90,
             "spend": 6.0,
         }
-        assert result["period"] == {"start_date": "2026-08-01", "end_date": "2026-08-03"}
+        assert result["period"] == {"start_date": "2026-07-31", "end_date": "2026-08-03"}
         assert result["totals"] == overall
         assert result["daily"] == [
+            {"date": "2026-07-31", **zero},
             {"date": "2026-08-01", **zero},
             {"date": "2026-08-02", **first_day},
             {"date": "2026-08-03", **second_day},
@@ -603,7 +638,7 @@ class TestUsageMetricsService:
             {
                 "results": [
                     gateway_activity(
-                        "2027-09-05",
+                        "2027-09-04",
                         first_day,
                         entities={"team-xyz": first_day},
                         model_groups={"alpha": first_day},
@@ -613,7 +648,7 @@ class TestUsageMetricsService:
             {
                 "results": [
                     gateway_activity(
-                        "2027-09-06",
+                        "2027-09-05",
                         second_day,
                         entities={"team-xyz": second_day},
                         model_groups={"alpha": second_day},
@@ -625,20 +660,21 @@ class TestUsageMetricsService:
         result = UsageMetricsService(gateway_client).get_metrics(date(2027, 9, 6))
 
         assert gateway_client.team_daily_activity_aggregated.call_args_list == [
-            call(team_ids=["team-xyz"], start_date="2026-08-01", end_date="2027-09-05"),
-            call(team_ids=["team-xyz"], start_date="2027-09-06", end_date="2027-09-06"),
+            call(team_ids=["team-xyz"], start_date="2026-07-31", end_date="2027-09-04"),
+            call(team_ids=["team-xyz"], start_date="2027-09-05", end_date="2027-09-06"),
         ]
         assert result["totals"]["spend"] == 5
-        assert result["daily"][-2]["spend"] == 2
-        assert result["daily"][-1]["spend"] == 3
+        assert result["daily"][-3]["spend"] == 2
+        assert result["daily"][-2]["spend"] == 3
+        assert result["daily"][-1]["spend"] == 0
         assert result["by_model"][0]["spend"] == 5
         assert result["by_business_unit"][0]["spend"] == 5
 
     def test_before_usage_start_raises_without_requesting_activity(self, team, gateway_client):
         with pytest.raises(ValueError) as error:
-            UsageMetricsService(gateway_client).get_metrics(date(2026, 7, 31))
+            UsageMetricsService(gateway_client).get_metrics(date(2026, 7, 30))
 
         assert str(error.value) == (
-            "Reporting date 2026-07-31 is before the start of metrics usage period 2026-08-01"
+            "Reporting date 2026-07-30 is before the start of metrics period 2026-07-31"
         )
         gateway_client.team_daily_activity_aggregated.assert_not_called()

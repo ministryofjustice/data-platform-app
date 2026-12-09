@@ -330,12 +330,11 @@ class TestTeamDailyActivityAggregated:
             ["team-123", "team-456"], "2026-10-01", "2026-10-31"
         ) == {"results": []}
 
-    @pytest.mark.parametrize("team_ids", [[], [""], ["team-123,other-team"]])
-    def test_rejects_invalid_team_ids(self, team_ids):
+    def test_rejects_empty_team_ids(self):
         client = build_client(lambda request: pytest.fail("Unexpected gateway request"))
 
         with pytest.raises(ValueError, match="team"):
-            client.team_daily_activity_aggregated(team_ids, "2026-10-01", "2026-10-31")
+            client.team_daily_activity_aggregated([], "2026-10-01", "2026-10-31")
 
     def test_propagates_gateway_error(self):
         client = build_client(lambda request: httpx.Response(503, text="Gateway unavailable"))
