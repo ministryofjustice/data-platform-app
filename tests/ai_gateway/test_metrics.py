@@ -635,7 +635,10 @@ class TestUsageMetricsService:
         assert result["by_business_unit"][0]["spend"] == 5
 
     def test_before_usage_start_raises_without_requesting_activity(self, team, gateway_client):
-        with pytest.raises(ValueError, match="before the start of metrics usage period"):
+        with pytest.raises(ValueError) as error:
             UsageMetricsService(gateway_client).get_metrics(date(2026, 7, 31))
 
+        assert str(error.value) == (
+            "Reporting date 2026-07-31 is before the start of metrics usage period 2026-08-01"
+        )
         gateway_client.team_daily_activity_aggregated.assert_not_called()

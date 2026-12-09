@@ -1240,7 +1240,7 @@ class UsageMetricsService(BaseService):
         if reporting_date < METRICS_USAGE_START_DATE:
             raise ValueError(
                 f"Reporting date {reporting_date} is before the start of metrics usage period"
-                "{METRICS_USAGE_START_DATE}"
+                f" {METRICS_USAGE_START_DATE}"
             )
 
         teams = dict(
