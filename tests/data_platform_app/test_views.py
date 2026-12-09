@@ -10,8 +10,9 @@ from ai_gateway.exceptions import AIGatewayAPIError
 
 
 class TestAuthCallback:
-    def test_state_mismatch_shows_recovery_page_without_login(self, client):
-        error = ValueError('state mismatch: {"next": "/app/"} vs {"next": "/other/"}')
+    @pytest.mark.parametrize("error_message", ["state mismatch", "state missing"])
+    def test_state_mismatch_shows_recovery_page_without_login(self, error_message, client):
+        error = ValueError(error_message)
         with (
             patch("azure_auth.handlers.AuthHandler.get_token_from_flow", side_effect=error),
             patch("data_platform_app.views.sentry_sdk.capture_message") as capture_message,
