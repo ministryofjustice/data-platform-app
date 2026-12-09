@@ -19,7 +19,7 @@ def auth_callback(request: HttpRequest) -> HttpResponse:
     try:
         return azure_auth_callback(request)
     except ValueError as exc:
-        if not str(exc).startswith("state mismatch:"):
+        if not str(exc).startswith(("state mismatch", "state missing")):
             raise
 
         sentry_sdk.capture_message("auth_state_mismatch", level="warning")
