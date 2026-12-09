@@ -103,6 +103,39 @@ class BudgetAlertNotification(TimeStampedModel):
         return f"Budget alert {self.alert_id}: {self.email_address}"
 
 
+class ModelDeprecationNotification(TimeStampedModel):
+    project = models.ForeignKey(
+        "projects.Project",
+        on_delete=models.CASCADE,
+        related_name="model_deprecation_notifications",
+    )
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="model_deprecation_notifications",
+    )
+    model_identifier = models.CharField(max_length=512)
+    email_address = models.EmailField()
+    sent_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When GOV.UK Notify accepted the email, not when it was delivered.",
+    )
+    notify_notification_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        db_table = "ai_gateway_model_deprecation_notification"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project", "recipient", "model_identifier"],
+                name="model_deprecation_project_recipient_model_uniq",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.project}: {self.model_identifier} for {self.recipient}"
+
+
 class KeyHistoricalModel(models.Model):
     class Meta:
         abstract = True

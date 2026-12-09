@@ -209,11 +209,37 @@ GOV UK Notify is used to send emails. Set these environment variables in your `.
 | `NOTIFY_API_KEY`                            | GOV.UK Notify API key for this service.     |
 | `NOTIFY_PROJECT_MEMBER_ADDED_TEMPLATE_ID`   | Template ID for the "member added" email.   |
 | `NOTIFY_PROJECT_MEMBER_REMOVED_TEMPLATE_ID` | Template ID for the "member removed" email. |
+| `NOTIFY_MODEL_DEPRECATION_TEMPLATE_ID`      | Template ID for model deprecation notices.  |
 
 These secrets can be found in the Data Platform 1Password vault.
 
 If Notify is not configured correctly, project actions still complete, but email delivery failures
 are captured in Sentry for monitoring.
+
+### Model deprecation notices
+
+The `send_model_deprecation_notices` management command runs daily at 06:00 UTC. It checks all
+retirement categories returned by LiteLLM and sends the existing Notify template once per model,
+project and active project member. Later additions to the project can receive a notice, but a
+changed retirement date or additional affected keys does not trigger another email to a member
+already notified.
+
+The command uses each application's locally recorded key model list, which reflects only changes
+made through this application. Gateway-side changes, unrestricted or inherited access, and keys
+not managed by this application may therefore be missed. Failures are reported and retried on the
+next run. Notify acceptance is recorded, not delivery; a crash or uncertain network response after
+acceptance can still cause a duplicate on retry.
+
+The existing Notify template must have placeholders `model_name`, `model-ID`, `provider_name`,
+`date`, `project_name`, `project_url`, and a standalone `api_keys` placeholder for the complete
+Markdown bullet list of linked key names. Replace the single-key placeholders in the deployed
+template with `((api_keys))`, leaving empty lines around it, and use Notify's preview or a test
+email to verify multiple links before enabling the job. The model name and provider are obtained
+from gateway metadata; missing or conflicting provider metadata is reported as an error.
+
+Provision `notify-model-deprecation-template-id` in the deployment's `app-secrets` before deploying
+the updated chart. Set `NOTIFY_MODEL_DEPRECATION_TEMPLATE_ID` in the local `.env` when running the
+command locally; the template is maintained in GOV.UK Notify, not in this repository.
 
 ## Static assets
 

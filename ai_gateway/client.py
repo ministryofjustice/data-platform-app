@@ -8,7 +8,10 @@ import httpx
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
-from ai_gateway.exceptions import AIGatewayAPIError, AIGatewayTransportError
+from ai_gateway.exceptions import (
+    AIGatewayAPIError,
+    AIGatewayTransportError,
+)
 
 
 class AIGatewayClient:
@@ -124,6 +127,14 @@ class AIGatewayClient:
         """Return the raw model info from the v1 models endpoint."""
         data = self._request("GET", "/v1/model/info")
         return cast("list[dict[str, Any]]", data.get("data", []))
+
+    def list_model_deprecations(self) -> list[dict[str, Any]]:
+        """Return models from all retirement schedule categories."""
+        data = self._request("GET", "/v1/model/deprecations")
+        models = []
+        for category in ("deprecated", "imminent", "upcoming"):
+            models.extend(data[category])
+        return models
 
     def create_team(self, team_alias: str, access_group_ids: list[str] | None = None) -> str:
         """Create a team with alias ``team_alias`` and return its generated team id."""

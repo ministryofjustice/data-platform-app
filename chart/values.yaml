@@ -33,6 +33,9 @@ cronJobs:
   - name: send-budget-alerts
     schedule: "*/15 * * * *"
     command: ["python", "manage.py", "send_budget_alerts"]
+  - name: send-model-deprecation-notices
+    schedule: "0 6 * * *"
+    command: ["python", "manage.py", "send_model_deprecation_notices"]
 
 app:
   image:
@@ -131,6 +134,11 @@ app:
         secretKeyRef:
           name: app-secrets
           key: notify-budget-limit-hit-template-id
+    - name: NOTIFY_MODEL_DEPRECATION_TEMPLATE_ID
+      valueFrom:
+        secretKeyRef:
+          name: app-secrets
+          key: notify-model-deprecation-template-id
 
     # override per environment in modernisation-platform-environments
     - name: GOOGLE_ANALYTICS_ID
