@@ -2,6 +2,7 @@ import os
 from socket import gethostbyname, gethostname
 
 import sentry_sdk
+from sentry_sdk.integrations.logging import ignore_logger
 
 from .common import *  # noqa: F401, F403
 
@@ -29,6 +30,7 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 USE_X_FORWARDED_HOST = True
 
 if os.environ.get("SENTRY_DSN"):
+    ignore_logger("django_structlog.middlewares.request")
     sentry_sdk.init(
         dsn=os.environ.get("SENTRY_DSN"),
         # Add data like request headers and IP for users;
