@@ -13,10 +13,10 @@ from pytest_django.asserts import (
     assertTemplateUsed,
 )
 
-from ai_gateway.exceptions import AIGatewayAPIError
+from ai_gateway.exceptions import AIGatewayAPIError, AIGatewayTransportError
 from ai_gateway.filtering import VISIBLE_LIMIT
 from ai_gateway.models import Key
-from ai_gateway.services import UsageService
+from ai_gateway.services import MetricsService, UsageService
 from projects.models import ProjectPermission
 
 PLAINTEXT_KEY = "sk-plaintext-key-value-123456"
@@ -28,6 +28,185 @@ def budget_limit_service(reached: bool):
     service.__exit__.return_value = False
     service.is_at_budget_limit.return_value = reached
     return service
+
+
+def metrics_dashboard_data():
+    return {
+        "adoption": {
+            "totals": {"users": 3, "projects": 2, "keys": 7},
+            "daily": [
+                {
+                    "date": "2026-07-31",
+                    "new_users": 1,
+                    "total_users": 1,
+                    "new_projects": 0,
+                    "total_projects": 0,
+                },
+                {
+                    "date": "2026-08-01",
+                    "new_users": 1,
+                    "total_users": 2,
+                    "new_projects": 1,
+                    "total_projects": 1,
+                },
+                {
+                    "date": "2026-08-02",
+                    "new_users": 0,
+                    "total_users": 2,
+                    "new_projects": 0,
+                    "total_projects": 1,
+                },
+                {
+                    "date": "2026-11-10",
+                    "new_users": 1,
+                    "total_users": 3,
+                    "new_projects": 0,
+                    "total_projects": 1,
+                },
+                {
+                    "date": "2026-12-09",
+                    "new_users": 0,
+                    "total_users": 3,
+                    "new_projects": 1,
+                    "total_projects": 2,
+                },
+            ],
+            "projects_by_business_unit": [{"business_unit": "Operations", "projects": 2}],
+        },
+        "usage": {
+            "period": {"start_date": "2026-07-31", "end_date": "2026-12-09"},
+            "totals": {"requests": 19, "tokens": 320, "spend": 4.5},
+            "daily": [
+                {"date": "2026-07-31", "requests": 2, "tokens": 40, "spend": 0.5},
+                {"date": "2026-08-01", "requests": 3, "tokens": 50, "spend": 1.0},
+                {"date": "2026-08-02", "requests": 0, "tokens": 0, "spend": 0.0},
+                {"date": "2026-11-10", "requests": 5, "tokens": 90, "spend": 1.5},
+                {"date": "2026-12-09", "requests": 9, "tokens": 140, "spend": 1.5},
+            ],
+            "by_business_unit": [
+                {
+                    "business_unit": "Operations",
+                    "requests": 19,
+                    "tokens": 320,
+                    "spend": 4.5,
+                }
+            ],
+            "by_model_family": [
+                {"family": "Example model family", "requests": 19, "tokens": 320, "spend": 4.5}
+            ],
+            "by_model": [
+                {"model": "example-model", "family": "Example model family", "spend": 4.5}
+            ],
+        },
+    }
+
+
+class TestMetricsDashboardView:
+    def test_redirects_anonymous_user_to_login(self, client):
+        with patch("ai_gateway.views.MetricsService.from_settings") as from_settings:
+            response = client.get(reverse("metrics"))
+
+        assert response.status_code == 302
+        from_settings.assert_not_called()
+
+    @pytest.mark.parametrize("is_staff", [False, True])
+    def test_denies_non_superuser(self, client, user, is_staff):
+        user.is_staff = is_staff
+        user.save(update_fields=["is_staff"])
+        client.force_login(user)
+
+        with patch("ai_gateway.views.MetricsService.from_settings") as from_settings:
+            response = client.get(reverse("metrics"))
+
+        assert response.status_code == 403
+        from_settings.assert_not_called()
+
+    def test_renders_metrics_for_superuser(self, client, superuser):
+        client.force_login(superuser)
+        metrics = metrics_dashboard_data()
+        service = MagicMock()
+        service.__enter__.return_value = service
+        service.__exit__.return_value = False
+        service.get_metrics.return_value = metrics
+
+        with patch.object(MetricsService, "from_settings", return_value=service):
+            response = client.get(reverse("metrics"))
+
+        assert response.status_code == 200
+        assertTemplateUsed(response, "ai_gateway/metrics.html")
+        assertContains(response, "Metrics dashboard")
+        assert response.context["summary_metrics"][1:3] == [
+            {"label": "Projects", "value": 2},
+            {"label": "Keys", "value": 7},
+        ]
+        assertContains(response, "New and total users")
+        assertContains(response, "New and total projects")
+        assertContains(response, "Daily usage")
+        assertContains(response, "Business unit breakdown")
+        assertContains(response, "Model breakdown")
+        assertContains(response, "31/7/2026")
+        assertContains(response, "Spend by business unit")
+        assertContains(response, "Spend by model")
+        assertContains(response, "Projects by business unit")
+        assertContains(response, "Requests by business unit")
+        assertContains(response, "Tokens by business unit")
+        assertContains(response, "example-model")
+        assertContains(response, "Example model family")
+        assertContains(response, "Click the zoom icon above a daily chart")
+        assertContains(response, "adjust the blue slider below each chart")
+        assertContains(response, "Each daily chart has an independent date range")
+        assertContains(response, "View data for New and total users")
+        assertContains(response, "View data for New and total projects")
+        assertContains(response, "View data for Requests by business unit")
+        assertContains(response, 'href="#model-spend-table"')
+        assertContains(response, 'id="model-spend-table"')
+        assertContains(response, "$4.50")
+        assertInHTML(
+            '<tr class="govuk-table__row">'
+            '<th scope="row" class="govuk-table__header">Operations</th>'
+            '<td class="govuk-table__cell govuk-table__cell--numeric">19</td></tr>',
+            response.content.decode(),
+        )
+        assertNotContains(response, "Apply date range")
+        assertNotContains(response, 'type="date"')
+        assert response.context["adoption_charts"][0]["data"]["data_zoom"] == {
+            "start": "2026-11-10",
+        }
+        assert response.context["adoption_charts"][0]["data"]["series"][0]["values"] == [
+            1,
+            1,
+            0,
+            1,
+            0,
+        ]
+        assert response.context["adoption_charts"][1]["data"]["series"][0]["values"] == [
+            0,
+            1,
+            0,
+            0,
+            1,
+        ]
+        service.get_metrics.assert_called_once_with()
+        service.__exit__.assert_called_once()
+
+    def test_shows_gateway_error_to_superuser(self, client, superuser):
+        client.force_login(superuser)
+        service = MagicMock()
+        service.__enter__.return_value = service
+        service.__exit__.return_value = False
+        service.get_metrics.side_effect = AIGatewayTransportError("unavailable")
+
+        with (
+            patch.object(MetricsService, "from_settings", return_value=service),
+            patch("ai_gateway.views.sentry_sdk.capture_exception") as capture_exception,
+        ):
+            response = client.get(reverse("metrics"))
+
+        assert response.status_code == 200
+        assertContains(response, "AI Gateway usage metrics are temporarily unavailable.")
+        assertNotContains(response, "New and total users")
+        capture_exception.assert_called_once_with(service.get_metrics.side_effect)
+        service.__exit__.assert_called_once()
 
 
 class TestKeyListView:
