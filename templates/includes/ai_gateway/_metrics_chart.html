@@ -8,15 +8,12 @@
            data-chart-data-id="{{ chart_data_id }}"
            role="img"
            aria-label="{{ chart.accessible_label }}"
-           aria-describedby="{{ chart_description_id }}"></div>
-      <p id="{{ chart_description_id }}" class="govuk-visually-hidden">
-        The data is available in the table below.
-      </p>
-      {% if chart.name == "model-spend" %}
-        <p class="govuk-body">
-          <a class="govuk-link" href="#model-spend-table">View spend by model table</a>
+           {% if chart.table_rows %}aria-describedby="{{ chart_description_id }}"{% endif %}>
+      </div>
+      {% if chart.table_rows %}
+        <p id="{{ chart_description_id }}" class="govuk-visually-hidden">
+          The data is available in the table below.
         </p>
-      {% else %}
         <details class="govuk-details">
           <summary class="govuk-details__summary">
             <span class="govuk-details__summary-text">View data for {{ chart.title }}</span>
@@ -29,34 +26,27 @@
                 <tr class="govuk-table__row">
                   <th scope="col"
                       class="govuk-table__header">{{ chart.data.category_axis_label }}</th>
-                  {% if chart.data.series %}
-                    <th scope="col"
-                        class="govuk-table__header govuk-table__header--numeric">{{ chart.data.series.0.name }}</th>
-                    <th scope="col"
-                        class="govuk-table__header govuk-table__header--numeric">{{ chart.data.series.1.name }}</th>
-                  {% else %}
-                    <th scope="col"
-                        class="govuk-table__header govuk-table__header--numeric">{{ chart.data.value_axis_label }}</th>
+                  {% if chart.name == "model-spend" %}
+                    <th scope="col" class="govuk-table__header">Model family</th>
                   {% endif %}
+                  <th scope="col"
+                      class="govuk-table__header govuk-table__header--numeric">{{ chart.data.value_axis_label }}</th>
                 </tr>
               </thead>
               <tbody class="govuk-table__body">
                 {% for row in chart.table_rows %}
                   <tr class="govuk-table__row">
-                    {% if chart.data.series %}
-                      <th scope="row" class="govuk-table__header">{{ row.0 }}</th>
-                      <td class="govuk-table__cell govuk-table__cell--numeric">{{ row.1 }}</td>
-                      <td class="govuk-table__cell govuk-table__cell--numeric">{{ row.2 }}</td>
-                    {% else %}
-                      <th scope="row" class="govuk-table__header">{{ row.0 }}</th>
-                      <td class="govuk-table__cell govuk-table__cell--numeric">
-                        {% if chart.data.value_format == "currency" %}
-                          {{ row.1|usd }}
-                        {% else %}
-                          {{ row.1 }}
-                        {% endif %}
-                      </td>
+                    <th scope="row" class="govuk-table__header">{{ row.0 }}</th>
+                    {% if chart.name == "model-spend" %}
+                      <td class="govuk-table__cell">{{ row.2 }}</td>
                     {% endif %}
+                    <td class="govuk-table__cell govuk-table__cell--numeric">
+                      {% if chart.data.value_format == "currency" %}
+                        {{ row.1|usd }}
+                      {% else %}
+                        {{ row.1 }}
+                      {% endif %}
+                    </td>
                   </tr>
                 {% endfor %}
               </tbody>

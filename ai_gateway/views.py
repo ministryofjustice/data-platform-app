@@ -160,7 +160,6 @@ class MetricsDashboardView(UserPassesTestMixin, TemplateView):
                         default_start_date=default_start_date,
                     ),
                 ],
-                "model_spend": usage["by_model"],
                 "business_unit_charts": [
                     self._single_metric_chart(
                         name="business-unit-spend",
@@ -229,7 +228,6 @@ class MetricsDashboardView(UserPassesTestMixin, TemplateView):
             "title": f"New and total {metric}",
             "accessible_label": f"Daily new and cumulative {metric}",
             "has_data": bool(rows),
-            "table_rows": [(row["date"], row[new_key], row[total_key]) for row in rows],
             "data": {
                 "labels": [row["date"] for row in rows],
                 "series": [
@@ -295,14 +293,19 @@ class MetricsDashboardView(UserPassesTestMixin, TemplateView):
         if default_start_date:
             chart_data["data_zoom"] = {"start": default_start_date.isoformat()}
 
-        return {
+        chart = {
             "name": name,
             "title": title,
             "accessible_label": title,
             "has_data": bool(rows),
             "data": chart_data,
-            "table_rows": [(row[label_key], row[value_key]) for row in chart_rows],
         }
+        if horizontal:
+            if label_key == "model":
+                chart["table_rows"] = [(row["model"], row["spend"], row["family"]) for row in rows]
+            else:
+                chart["table_rows"] = [(row[label_key], row[value_key]) for row in chart_rows]
+        return chart
 
 
 class AICostUsageCalculatorView(TemplateView):

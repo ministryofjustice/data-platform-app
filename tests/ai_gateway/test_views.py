@@ -155,12 +155,32 @@ class TestMetricsDashboardView:
         assertContains(response, "Click the zoom icon above a daily chart")
         assertContains(response, "adjust the blue slider below each chart")
         assertContains(response, "Each daily chart has an independent date range")
-        assertContains(response, "View data for New and total users")
-        assertContains(response, "View data for New and total projects")
+        assertNotContains(response, "View data for New and total users")
+        assertNotContains(response, "View data for New and total projects")
+        assertNotContains(response, "View data for Daily AI Gateway requests")
+        assertNotContains(response, ">View data for Spend</span>")
         assertContains(response, "View data for Requests by business unit")
-        assertContains(response, 'href="#model-spend-table"')
-        assertContains(response, 'id="model-spend-table"')
+        assertContains(response, '<details class="govuk-details">', count=6)
+        assertNotContains(response, 'href="#model-spend-table"')
         assertContains(response, "$4.50")
+        content = response.content.decode()
+        model_chart_data = content.index('id="model-spend-chart-data"')
+        model_chart_start = content.rindex(
+            '<section class="govuk-!-margin-bottom-6">', 0, model_chart_data
+        )
+        model_chart_end = content.index("</section>", model_chart_data) + len("</section>")
+        model_chart = content[model_chart_start:model_chart_end]
+        assertInHTML(
+            '<span class="govuk-details__summary-text">View data for Spend by model</span>',
+            model_chart,
+        )
+        assertInHTML(
+            '<tr class="govuk-table__row">'
+            '<th scope="row" class="govuk-table__header">example-model</th>'
+            '<td class="govuk-table__cell">Example model family</td>'
+            '<td class="govuk-table__cell govuk-table__cell--numeric">$4.50</td></tr>',
+            model_chart,
+        )
         assertInHTML(
             '<tr class="govuk-table__row">'
             '<th scope="row" class="govuk-table__header">Operations</th>'

@@ -53,28 +53,6 @@
         {% for chart in model_charts %}
           {% include "includes/ai_gateway/_metrics_chart.html" with chart=chart only %}
         {% endfor %}
-        {% if model_spend %}
-          <table id="model-spend-table" class="govuk-table">
-            <caption class="govuk-table__caption govuk-table__caption--m">Spend by model</caption>
-            <thead class="govuk-table__head">
-              <tr class="govuk-table__row">
-                <th scope="col" class="govuk-table__header">Model</th>
-                <th scope="col" class="govuk-table__header">Model family</th>
-                <th scope="col"
-                    class="govuk-table__header govuk-table__header--numeric">Spend (USD)</th>
-              </tr>
-            </thead>
-            <tbody class="govuk-table__body">
-              {% for model in model_spend %}
-                <tr class="govuk-table__row">
-                  <th scope="row" class="govuk-table__header">{{ model.model }}</th>
-                  <td class="govuk-table__cell">{{ model.family }}</td>
-                  <td class="govuk-table__cell govuk-table__cell--numeric">{{ model.spend|usd }}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        {% endif %}
       {% endif %}
     </div>
   </div>
