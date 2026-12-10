@@ -1239,24 +1239,20 @@ class UsageMetricsService(BaseService):
     def get_metrics(self) -> dict[str, Any]:
         """Return live daily and grouped usage for teams managed by this application."""
         today = timezone.localdate()
-        teams = dict(
+        team_business_units = dict(
             Team.objects.order_by("pk").values_list(
                 "litellm_team_id", "project__business_unit__name"
             )
         )
-        team_ids = list(teams.keys())
-        business_units = list(dict.fromkeys(teams.values()))
+        team_ids = list(team_business_units.keys())
         aggregation = UsageAggregation.for_period(
             METRICS_START_DATE,
             today,
-            business_units,
+            team_business_units.values(),
         )
 
-        start_date = METRICS_START_DATE.isoformat()
-        end_date = today.isoformat()
-
         if not team_ids:
-            return self._format_usage_metrics(start_date, end_date, {}, aggregation)
+            return self._format_usage_metrics(today, {}, aggregation)
 
         model_families = self._get_model_families()
         window_start = METRICS_START_DATE
@@ -1267,14 +1263,16 @@ class UsageMetricsService(BaseService):
                 start_date=window_start.isoformat(),
                 end_date=window_end.isoformat(),
             )
-            self._aggregate_usage_activity(activity, teams, model_families, aggregation)
+            self._aggregate_usage_activity(
+                activity, team_business_units, model_families, aggregation
+            )
             window_start = window_end + timedelta(days=1)
-        return self._format_usage_metrics(start_date, end_date, model_families, aggregation)
+        return self._format_usage_metrics(today, model_families, aggregation)
 
     def _aggregate_usage_activity(
         self,
         activity: dict[str, Any],
-        teams: dict[str, str],
+        team_business_units: dict[str, str],
         model_families: dict[str, str],
         aggregation: UsageAggregation,
     ) -> None:
@@ -1286,17 +1284,14 @@ class UsageMetricsService(BaseService):
             aggregation.overall.add(daily_metrics)
             breakdown = daily_activity["breakdown"]
 
-            for team_id, team_data in breakdown["entities"].items():
-                business_unit = teams[team_id]
-                team_metrics = team_data["metrics"]
-                aggregation.business_units[business_unit].add(team_metrics)
-
+            self._aggregate_business_unit_metrics(
+                breakdown["entities"], team_business_units, aggregation
+            )
             self._aggregate_model_metrics(breakdown["model_groups"], model_families, aggregation)
 
     def _format_usage_metrics(
         self,
-        start_date: str,
-        end_date: str,
+        today: date,
         model_families: dict[str, str],
         aggregation: UsageAggregation,
     ) -> dict[str, Any]:
@@ -1321,13 +1316,27 @@ class UsageMetricsService(BaseService):
             for name, metrics in self._sort_by_spend(aggregation.business_units)
         ]
         return {
-            "period": {"start_date": start_date, "end_date": end_date},
+            "period": {
+                "start_date": METRICS_START_DATE.isoformat(),
+                "end_date": today.isoformat(),
+            },
             "totals": asdict(aggregation.overall),
             "daily": daily,
             "by_model": by_model,
             "by_model_family": by_model_family,
             "by_business_unit": by_business_unit,
         }
+
+    @staticmethod
+    def _aggregate_business_unit_metrics(
+        entities: dict[str, Any],
+        team_business_units: dict[str, str],
+        aggregation: UsageAggregation,
+    ) -> None:
+        for team_id, team_data in entities.items():
+            business_unit = team_business_units[team_id]
+            team_metrics = team_data["metrics"]
+            aggregation.business_units[business_unit].add(team_metrics)
 
     def _aggregate_model_metrics(
         self,
@@ -1347,8 +1356,9 @@ class UsageMetricsService(BaseService):
 
     def _get_model_families(self) -> dict[str, str]:
         """Map gateway model names to their configured model families."""
+        models = self._client.list_models_v1_info()
         families = {}
-        for model in self._client.list_models_v1_info():
+        for model in models:
             model_name = model.get("model_name")
             family = model.get("litellm_params", {}).get("ai_model_family")
             if model_name and family:
