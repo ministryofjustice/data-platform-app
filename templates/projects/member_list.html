@@ -6,7 +6,7 @@
 {% endblock title %}
 {% block back_link %}
   <a href="{% url 'projects:project_detail' project.uuid %}"
-     class="govuk-back-link">Back to {{ project.name }}</a>
+     class="govuk-back-link">Back</a>
 {% endblock back_link %}
 {% block project_main_content %}
   {% has_project_permission request.user "projects.manage_members" project as can_manage_members %}

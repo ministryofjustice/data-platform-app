@@ -86,7 +86,7 @@ class TestProjectUsersListView:
 
         assertInHTML(
             f'<a href="{reverse("projects:project_detail", args=[project.uuid])}" '
-            f'class="govuk-back-link">Back to {project.name}</a>',
+            'class="govuk-back-link">Back</a>',
             response.content.decode(),
         )
 
