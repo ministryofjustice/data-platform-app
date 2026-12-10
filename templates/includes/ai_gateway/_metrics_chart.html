@@ -1,0 +1,71 @@
+{% load usage_extras %}
+{% with chart_data_id=chart.name|add:"-chart-data" chart_description_id=chart.name|add:"-chart-description" %}
+  <section class="govuk-!-margin-bottom-6">
+    <h3 class="govuk-heading-m">{{ chart.title }}</h3>
+    {% if chart.has_data %}
+      {{ chart.data|json_script:chart_data_id }}
+      <div class="app-usage-chart"
+           data-chart-data-id="{{ chart_data_id }}"
+           role="img"
+           aria-label="{{ chart.accessible_label }}"
+           aria-describedby="{{ chart_description_id }}"></div>
+      <p id="{{ chart_description_id }}" class="govuk-visually-hidden">
+        The data is available in the table below.
+      </p>
+      {% if chart.name == "model-spend" %}
+        <p class="govuk-body">
+          <a class="govuk-link" href="#model-spend-table">View spend by model table</a>
+        </p>
+      {% else %}
+        <details class="govuk-details">
+          <summary class="govuk-details__summary">
+            <span class="govuk-details__summary-text">View data for {{ chart.title }}</span>
+          </summary>
+          <div class="govuk-details__text">
+            <p class="govuk-body">This table includes all dates since reporting began.</p>
+            <table class="govuk-table">
+              <caption class="govuk-table__caption govuk-table__caption--s">{{ chart.title }}</caption>
+              <thead class="govuk-table__head">
+                <tr class="govuk-table__row">
+                  <th scope="col"
+                      class="govuk-table__header">{{ chart.data.category_axis_label }}</th>
+                  {% if chart.data.series %}
+                    <th scope="col"
+                        class="govuk-table__header govuk-table__header--numeric">{{ chart.data.series.0.name }}</th>
+                    <th scope="col"
+                        class="govuk-table__header govuk-table__header--numeric">{{ chart.data.series.1.name }}</th>
+                  {% else %}
+                    <th scope="col"
+                        class="govuk-table__header govuk-table__header--numeric">{{ chart.data.value_axis_label }}</th>
+                  {% endif %}
+                </tr>
+              </thead>
+              <tbody class="govuk-table__body">
+                {% for row in chart.table_rows %}
+                  <tr class="govuk-table__row">
+                    {% if chart.data.series %}
+                      <th scope="row" class="govuk-table__header">{{ row.0 }}</th>
+                      <td class="govuk-table__cell govuk-table__cell--numeric">{{ row.1 }}</td>
+                      <td class="govuk-table__cell govuk-table__cell--numeric">{{ row.2 }}</td>
+                    {% else %}
+                      <th scope="row" class="govuk-table__header">{{ row.0 }}</th>
+                      <td class="govuk-table__cell govuk-table__cell--numeric">
+                        {% if chart.data.value_format == "currency" %}
+                          {{ row.1|usd }}
+                        {% else %}
+                          {{ row.1 }}
+                        {% endif %}
+                      </td>
+                    {% endif %}
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      {% endif %}
+    {% else %}
+      <p class="govuk-body">No data is available for this period.</p>
+    {% endif %}
+  </section>
+{% endwith %}

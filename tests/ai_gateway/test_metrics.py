@@ -7,7 +7,7 @@ from django.utils import timezone
 from model_bakery import baker
 
 from ai_gateway.client import AIGatewayClient
-from ai_gateway.models import Team
+from ai_gateway.models import Key, Team
 from ai_gateway.services import (
     AdoptionMetricsService,
     MetricsService,
@@ -146,7 +146,7 @@ class TestAdoptionMetricsService:
         with patch("ai_gateway.services.timezone.localdate", return_value=date(2026, 8, 2)):
             result = AdoptionMetricsService().get_metrics()
 
-        assert result["totals"] == {"users": 0, "projects": 0}
+        assert result["totals"] == {"users": 0, "projects": 0, "keys": 0}
         assert result["daily"] == [
             {"date": "2026-07-31", **zero_day},
             {"date": "2026-08-01", **zero_day},
@@ -189,11 +189,11 @@ class TestAdoptionMetricsService:
 
         with (
             patch("ai_gateway.services.timezone.localdate", return_value=date(2026, 8, 3)),
-            django_assert_num_queries(3),
+            django_assert_num_queries(4),
         ):
             result = AdoptionMetricsService().get_metrics()
 
-        assert result["totals"] == {"users": 2, "projects": 2}
+        assert result["totals"] == {"users": 2, "projects": 2, "keys": 0}
         assert result["daily"] == [
             {
                 "date": "2026-07-31",
@@ -232,6 +232,18 @@ class TestAdoptionMetricsService:
             "business_unit": operations.name,
             "projects": 1,
         } in result["projects_by_business_unit"]
+
+    def test_key_total_counts_existing_keys_from_start_date(self, project, key):
+        old_key = baker.make(Key, project=project, litellm_secret=key.litellm_secret)
+        Key.objects.filter(pk=old_key.pk).update(
+            created=timezone.make_aware(datetime(2026, 7, 30))
+        )
+        Key.objects.filter(pk=key.pk).update(created=timezone.make_aware(datetime(2026, 7, 31)))
+
+        with patch("ai_gateway.services.timezone.localdate", return_value=date(2026, 8, 2)):
+            assert AdoptionMetricsService().get_metrics()["totals"]["keys"] == 1
+            key.delete()
+            assert AdoptionMetricsService().get_metrics()["totals"]["keys"] == 0
 
 
 class TestUsageMetricsService:

@@ -23,7 +23,11 @@ from django.core.exceptions import ImproperlyConfigured
 from django.urls import path
 from django.urls.conf import include
 
-from ai_gateway.views import AICostUsageCalculatorView, AIModelAvailabilityView
+from ai_gateway.views import (
+    AICostUsageCalculatorView,
+    AIModelAvailabilityView,
+    MetricsDashboardView,
+)
 from data_platform_app.views import (
     AccessibilityStatementView,
     DataFactoriesView,
@@ -57,6 +61,7 @@ urlpatterns = [
         AIModelAvailabilityView.as_view(),
         name="ai_model_availability",
     ),
+    path("metrics/", MetricsDashboardView.as_view(), name="metrics"),
     path("admin/", admin.site.urls),
     path("healthcheck/", healthcheck, name="healthcheck"),
     path("login/", login_not_required(azure_auth_login), name="login"),
