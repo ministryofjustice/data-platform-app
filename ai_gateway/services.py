@@ -1150,57 +1150,48 @@ class UsageAggregation:
 
 
 class AdoptionMetricsService:
-    """Produce user and project adoption metrics."""
+    """Produce live user and project adoption metrics."""
 
-    def get_metrics(self, reporting_date: date | None = None) -> dict[str, Any]:
-        """Return adoption metrics for METRICS_START_DATE up to the reporting_date."""
-        reporting_date = reporting_date or timezone.localdate()
-        if reporting_date < METRICS_START_DATE:
-            raise ValueError(
-                f"Reporting date {reporting_date} is before the start of metrics period"
-                f" {METRICS_START_DATE}"
-            )
-
-        user_counts = self._get_daily_user_counts(reporting_date)
-        project_counts = self._get_daily_project_counts(reporting_date)
+    def get_metrics(self) -> dict[str, Any]:
+        """Return adoption metrics from the fixed start date through today."""
+        today = timezone.localdate()
+        user_counts = self._get_daily_user_counts()
+        project_counts = self._get_daily_project_counts()
         return {
             "totals": {
                 "users": sum(user_counts.values()),
                 "projects": sum(project_counts.values()),
             },
-            "daily": self._get_daily_adoption(user_counts, project_counts, reporting_date),
-            "projects_by_business_unit": self._get_projects_by_business_unit(reporting_date),
+            "daily": self._get_daily_adoption(user_counts, project_counts, today),
+            "projects_by_business_unit": self._get_projects_by_business_unit(),
         }
 
     @staticmethod
-    def _get_daily_user_counts(reporting_date: date) -> dict[date, int]:
+    def _get_daily_user_counts() -> dict[date, int]:
         users = (
             User.objects.annotate(day=TruncDate("date_joined"))
-            .filter(day__gte=METRICS_START_DATE, day__lte=reporting_date)
+            .filter(day__gte=METRICS_START_DATE)
             .values("day")
             .annotate(total=Count("pk"))
         )
         return {row["day"]: row["total"] for row in users}
 
     @staticmethod
-    def _get_daily_project_counts(reporting_date: date) -> dict[date, int]:
+    def _get_daily_project_counts() -> dict[date, int]:
         projects = (
             Project.objects.annotate(day=TruncDate("created"))
-            .filter(day__gte=METRICS_START_DATE, day__lte=reporting_date)
+            .filter(day__gte=METRICS_START_DATE)
             .values("day")
             .annotate(total=Count("pk"))
         )
         return {row["day"]: row["total"] for row in projects}
 
     @staticmethod
-    def _get_projects_by_business_unit(reporting_date: date) -> list[dict[str, Any]]:
+    def _get_projects_by_business_unit() -> list[dict[str, Any]]:
         business_units = BusinessUnit.objects.annotate(
             total=Count(
                 "projects",
-                filter=Q(
-                    projects__created__date__gte=METRICS_START_DATE,
-                    projects__created__date__lte=reporting_date,
-                ),
+                filter=Q(projects__created__date__gte=METRICS_START_DATE),
             )
         ).order_by("name")
 
@@ -1211,13 +1202,13 @@ class AdoptionMetricsService:
 
     @staticmethod
     def _get_daily_adoption(
-        user_counts: dict[date, int], project_counts: dict[date, int], reporting_date: date
+        user_counts: dict[date, int], project_counts: dict[date, int], today: date
     ) -> list[dict[str, Any]]:
         daily = []
         current_date = METRICS_START_DATE
         total_users = 0
         total_projects = 0
-        while current_date <= reporting_date:
+        while current_date <= today:
             new_users = user_counts.get(current_date, 0)
             new_projects = project_counts.get(current_date, 0)
             total_users += new_users
@@ -1236,7 +1227,7 @@ class AdoptionMetricsService:
 
 
 class UsageMetricsService(BaseService):
-    """Produce AI Gateway usage metrics."""
+    """Produce live AI Gateway usage metrics."""
 
     UNKNOWN_MODEL_FAMILY = "Unknown"
 
@@ -1245,15 +1236,9 @@ class UsageMetricsService(BaseService):
         """Build a service backed by a client configured from Django settings."""
         return cls(AIGatewayClient.from_settings())
 
-    def get_metrics(self, reporting_date: date | None = None) -> dict[str, Any]:
-        """Return daily and grouped usage for teams managed by this application."""
-        reporting_date = reporting_date or timezone.localdate()
-        if reporting_date < METRICS_START_DATE:
-            raise ValueError(
-                f"Reporting date {reporting_date} is before the start of metrics period"
-                f" {METRICS_START_DATE}"
-            )
-
+    def get_metrics(self) -> dict[str, Any]:
+        """Return live daily and grouped usage for teams managed by this application."""
+        today = timezone.localdate()
         teams = dict(
             Team.objects.order_by("pk").values_list(
                 "litellm_team_id", "project__business_unit__name"
@@ -1263,20 +1248,20 @@ class UsageMetricsService(BaseService):
         business_units = list(dict.fromkeys(teams.values()))
         aggregation = UsageAggregation.for_period(
             METRICS_START_DATE,
-            reporting_date,
+            today,
             business_units,
         )
 
         start_date = METRICS_START_DATE.isoformat()
-        end_date = reporting_date.isoformat()
+        end_date = today.isoformat()
 
         if not team_ids:
             return self._format_usage_metrics(start_date, end_date, {}, aggregation)
 
         model_families = self._get_model_families()
         window_start = METRICS_START_DATE
-        while window_start <= reporting_date:
-            window_end = min(window_start + METRICS_MAX_AGGREGATED_DATE_SPAN, reporting_date)
+        while window_start <= today:
+            window_end = min(window_start + METRICS_MAX_AGGREGATED_DATE_SPAN, today)
             activity = self._client.team_daily_activity_aggregated(
                 team_ids=team_ids,
                 start_date=window_start.isoformat(),
@@ -1372,7 +1357,7 @@ class UsageMetricsService(BaseService):
 
 
 class MetricsService:
-    """Coordinate adoption and AI Gateway usage metrics for Grafana."""
+    """Coordinate live adoption and AI Gateway usage metrics."""
 
     def __init__(self, client: AIGatewayClient) -> None:
         self._adoption_service = AdoptionMetricsService()
@@ -1394,9 +1379,8 @@ class MetricsService:
         self._usage_service.close()
 
     def get_metrics(self) -> dict[str, Any]:
-        """Return adoption and usage metrics for a shared reporting date."""
-        reporting_date = timezone.localdate()
+        """Return live adoption and usage metrics."""
         return {
-            "adoption": self._adoption_service.get_metrics(reporting_date),
-            "usage": self._usage_service.get_metrics(reporting_date),
+            "adoption": self._adoption_service.get_metrics(),
+            "usage": self._usage_service.get_metrics(),
         }
