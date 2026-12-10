@@ -3,13 +3,23 @@
   <section class="govuk-!-margin-bottom-6">
     <h3 class="govuk-heading-m">{{ chart.title }}</h3>
     {% if chart.has_data %}
-      {{ chart.data|json_script:chart_data_id }}
-      <div class="app-usage-chart"
-           data-chart-data-id="{{ chart_data_id }}"
-           role="img"
-           aria-label="{{ chart.accessible_label }}"
-           {% if chart.table_rows %}aria-describedby="{{ chart_description_id }}"{% endif %}>
-      </div>
+      {% if chart.name == "model-spend" %}
+        <p class="govuk-body">
+          The chart shows models with requests, tokens or spend. The table also includes models with no recorded usage.
+        </p>
+      {% endif %}
+      {% if chart.data.labels %}
+        {{ chart.data|json_script:chart_data_id }}
+        <div class="app-usage-chart"
+             data-chart-data-id="{{ chart_data_id }}"
+             {% if chart.name == "model-spend" %}data-fit-rows{% endif %}
+             role="img"
+             aria-label="{{ chart.accessible_label }}"
+             {% if chart.table_rows %}aria-describedby="{{ chart_description_id }}"{% endif %}>
+        </div>
+      {% else %}
+        <p class="govuk-body">No chart data is available for this period.</p>
+      {% endif %}
       {% if chart.table_rows %}
         <p id="{{ chart_description_id }}" class="govuk-visually-hidden">
           The data is available in the table below.

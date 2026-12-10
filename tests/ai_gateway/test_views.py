@@ -95,7 +95,13 @@ def metrics_dashboard_data():
                 {"family": "Example model family", "requests": 19, "tokens": 320, "spend": 4.5}
             ],
             "by_model": [
-                {"model": "example-model", "family": "Example model family", "spend": 4.5}
+                {
+                    "model": "example-model",
+                    "family": "Example model family",
+                    "requests": 19,
+                    "tokens": 320,
+                    "spend": 4.5,
+                }
             ],
         },
     }
@@ -124,6 +130,7 @@ class TestMetricsDashboardView:
     def test_renders_metrics_for_superuser(self, client, superuser):
         client.force_login(superuser)
         metrics = metrics_dashboard_data()
+        metrics["usage"]["totals"] = {"requests": 1234567, "tokens": 1472184, "spend": 1234.56}
         service = MagicMock()
         service.__enter__.return_value = service
         service.__exit__.return_value = False
@@ -150,6 +157,9 @@ class TestMetricsDashboardView:
         assertContains(response, "Projects by business unit")
         assertContains(response, "Requests by business unit")
         assertContains(response, "Tokens by business unit")
+        assertContains(response, "1,234,567")
+        assertContains(response, "1,472,184")
+        assertContains(response, "$1,234.56")
         assertContains(response, "example-model")
         assertContains(response, "Example model family")
         assertContains(response, "Click the zoom icon above a daily chart")
@@ -170,6 +180,8 @@ class TestMetricsDashboardView:
         )
         model_chart_end = content.index("</section>", model_chart_data) + len("</section>")
         model_chart = content[model_chart_start:model_chart_end]
+        assert "data-fit-rows" in model_chart
+        assert content.count("data-fit-rows") == 1
         assertInHTML(
             '<span class="govuk-details__summary-text">View data for Spend by model</span>',
             model_chart,
@@ -208,6 +220,52 @@ class TestMetricsDashboardView:
         ]
         service.get_metrics.assert_called_once_with()
         service.__exit__.assert_called_once()
+
+    def test_model_chart_excludes_unused_models_but_table_keeps_them(self, client, superuser):
+        client.force_login(superuser)
+        metrics = metrics_dashboard_data()
+        metrics["usage"]["by_model"] = [
+            {"model": "requests-only", "family": "Family", "requests": 1, "tokens": 0, "spend": 0},
+            {"model": "tokens-only", "family": "Family", "requests": 0, "tokens": 1, "spend": 0},
+            {
+                "model": "small-spend",
+                "family": "Family",
+                "requests": 0,
+                "tokens": 0,
+                "spend": 0.001,
+            },
+            {"model": "unused", "family": "Unknown", "requests": 0, "tokens": 0, "spend": 0},
+        ]
+        service = MagicMock()
+        service.__enter__.return_value = service
+        service.get_metrics.return_value = metrics
+
+        with patch.object(MetricsService, "from_settings", return_value=service):
+            response = client.get(reverse("metrics"))
+
+        chart = response.context["model_charts"][0]
+        assert chart["data"]["labels"] == ["small-spend", "tokens-only", "requests-only"]
+        assert chart["data"]["values"] == [0.001, 0, 0]
+        assertContains(response, "unused")
+        assert chart["table_rows"][-1] == ("unused", 0, "Unknown")
+
+    def test_model_table_remains_available_when_all_models_are_unused(self, client, superuser):
+        client.force_login(superuser)
+        metrics = metrics_dashboard_data()
+        metrics["usage"]["by_model"] = [
+            {"model": "unused", "family": "Unknown", "requests": 0, "tokens": 0, "spend": 0}
+        ]
+        service = MagicMock()
+        service.__enter__.return_value = service
+        service.get_metrics.return_value = metrics
+
+        with patch.object(MetricsService, "from_settings", return_value=service):
+            response = client.get(reverse("metrics"))
+
+        assertNotContains(response, 'id="model-spend-chart-data"')
+        assertContains(response, "No chart data is available for this period.")
+        assertContains(response, "View data for Spend by model")
+        assertContains(response, "unused")
 
     def test_shows_gateway_error_to_superuser(self, client, superuser):
         client.force_login(superuser)

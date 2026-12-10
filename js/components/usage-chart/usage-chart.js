@@ -45,6 +45,10 @@ const UsageChart = {
         value_format: valueFormat = "currency",
         data_zoom: dataZoom,
       } = JSON.parse(dataEl.textContent);
+      const fitRows = container.hasAttribute("data-fit-rows");
+      if (fitRows) {
+        container.style.height = `${Math.max(400, labels.length * 30 + 120)}px`;
+      }
       const isCount = valueFormat === "count";
       const countFormatter = new Intl.NumberFormat("en-GB", {
         maximumFractionDigits: 0,
@@ -160,6 +164,7 @@ const UsageChart = {
               yAxis: {
                 type: "category",
                 data: labels,
+                ...(fitRows ? { axisLabel: { interval: 0 } } : {}),
                 name: categoryAxisLabel,
                 nameTextStyle: {
                   align: "left",

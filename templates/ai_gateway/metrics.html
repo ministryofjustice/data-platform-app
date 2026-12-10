@@ -21,7 +21,7 @@
                   {% if metric.is_currency %}
                     {{ metric.value|usd }}
                   {% else %}
-                    {{ metric.value }}
+                    {{ metric.value|floatformat:"0g" }}
                   {% endif %}
                 </p>
               </div>
