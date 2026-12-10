@@ -145,7 +145,7 @@ class TestMetricsService:
 
 
 class TestAdoptionMetricsService:
-    def test_empty_adoption(self, db, settings):
+    def test_empty_adoption(self, db, settings, business_unit):
         settings.AI_GATEWAY_URL = ""
         settings.AI_GATEWAY_MASTER_KEY = ""
         zero_day = {
@@ -154,15 +154,28 @@ class TestAdoptionMetricsService:
             "new_projects": 0,
             "total_projects": 0,
         }
-        assert AdoptionMetricsService().get_metrics(date(2026, 8, 2)) == {
-            "totals": {"users": 0, "projects": 0},
-            "daily": [
-                {"date": "2026-07-31", **zero_day},
-                {"date": "2026-08-01", **zero_day},
-                {"date": "2026-08-02", **zero_day},
-            ],
-            "projects_by_business_unit": [],
-        }
+        result = AdoptionMetricsService().get_metrics(date(2026, 8, 2))
+
+        assert result["totals"] == {"users": 0, "projects": 0}
+        assert result["daily"] == [
+            {"date": "2026-07-31", **zero_day},
+            {"date": "2026-08-01", **zero_day},
+            {"date": "2026-08-02", **zero_day},
+        ]
+        assert {
+            "business_unit": business_unit.name,
+            "projects": 0,
+        } in result["projects_by_business_unit"]
+
+    def test_business_unit_without_projects_is_included(self, db):
+        business_unit = baker.make(BusinessUnit)
+
+        result = AdoptionMetricsService().get_metrics(date(2026, 8, 2))
+
+        assert {
+            "business_unit": business_unit.name,
+            "projects": 0,
+        } in result["projects_by_business_unit"]
 
     def test_reporting_date_before_start_is_rejected(self):
         with pytest.raises(ValueError) as error:
@@ -223,10 +236,14 @@ class TestAdoptionMetricsService:
                 "total_projects": 2,
             },
         ]
-        assert result["projects_by_business_unit"] == [
-            {"business_unit": "Example Business Unit", "projects": 1},
-            {"business_unit": "Operations", "projects": 1},
-        ]
+        assert {
+            "business_unit": business_unit.name,
+            "projects": 1,
+        } in result["projects_by_business_unit"]
+        assert {
+            "business_unit": operations.name,
+            "projects": 1,
+        } in result["projects_by_business_unit"]
 
     def test_reporting_date_limits_all_adoption_metrics(
         self, user, non_project_user, project, business_unit
@@ -241,26 +258,27 @@ class TestAdoptionMetricsService:
 
         result = AdoptionMetricsService().get_metrics(date(2026, 8, 1))
 
-        assert result == {
-            "totals": {"users": 0, "projects": 0},
-            "daily": [
-                {
-                    "date": "2026-07-31",
-                    "new_users": 0,
-                    "total_users": 0,
-                    "new_projects": 0,
-                    "total_projects": 0,
-                },
-                {
-                    "date": "2026-08-01",
-                    "new_users": 0,
-                    "total_users": 0,
-                    "new_projects": 0,
-                    "total_projects": 0,
-                },
-            ],
-            "projects_by_business_unit": [],
-        }
+        assert result["totals"] == {"users": 0, "projects": 0}
+        assert result["daily"] == [
+            {
+                "date": "2026-07-31",
+                "new_users": 0,
+                "total_users": 0,
+                "new_projects": 0,
+                "total_projects": 0,
+            },
+            {
+                "date": "2026-08-01",
+                "new_users": 0,
+                "total_users": 0,
+                "new_projects": 0,
+                "total_projects": 0,
+            },
+        ]
+        assert {
+            "business_unit": business_unit.name,
+            "projects": 0,
+        } in result["projects_by_business_unit"]
 
 
 class TestUsageMetricsService:

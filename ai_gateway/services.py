@@ -18,7 +18,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.db.models.functions import TruncDate
 from django.urls import reverse
 from django.utils import timezone
@@ -31,7 +31,7 @@ from ai_gateway.filtering import exclude_catalogue_models
 from ai_gateway.models import BudgetAlert, BudgetAlertNotification, Key, Team
 from data_platform_app.services import GovUKNotificationsService
 from data_platform_app.utils import build_base_url
-from projects.models import Project
+from projects.models import BusinessUnit, Project
 from users.models import User
 
 DAILY_SPEND_PREVIEW_COUNT = 10
@@ -1174,35 +1174,39 @@ class AdoptionMetricsService:
 
     @staticmethod
     def _get_daily_user_counts(reporting_date: date) -> dict[date, int]:
-        return {
-            row["day"]: row["total"]
-            for row in User.objects.annotate(day=TruncDate("date_joined"))
+        users = (
+            User.objects.annotate(day=TruncDate("date_joined"))
             .filter(day__gte=METRICS_START_DATE, day__lte=reporting_date)
             .values("day")
             .annotate(total=Count("pk"))
-        }
+        )
+        return {row["day"]: row["total"] for row in users}
 
     @staticmethod
     def _get_daily_project_counts(reporting_date: date) -> dict[date, int]:
-        return {
-            row["day"]: row["total"]
-            for row in Project.objects.annotate(day=TruncDate("created"))
+        projects = (
+            Project.objects.annotate(day=TruncDate("created"))
             .filter(day__gte=METRICS_START_DATE, day__lte=reporting_date)
             .values("day")
             .annotate(total=Count("pk"))
-        }
+        )
+        return {row["day"]: row["total"] for row in projects}
 
     @staticmethod
     def _get_projects_by_business_unit(reporting_date: date) -> list[dict[str, Any]]:
-        return [
-            {"business_unit": row["business_unit__name"], "projects": row["total"]}
-            for row in Project.objects.filter(
-                created__date__gte=METRICS_START_DATE,
-                created__date__lte=reporting_date,
+        business_units = BusinessUnit.objects.annotate(
+            total=Count(
+                "projects",
+                filter=Q(
+                    projects__created__date__gte=METRICS_START_DATE,
+                    projects__created__date__lte=reporting_date,
+                ),
             )
-            .values("business_unit__name")
-            .annotate(total=Count("pk"))
-            .order_by("business_unit__name")
+        ).order_by("name")
+
+        return [
+            {"business_unit": business_unit.name, "projects": business_unit.total}
+            for business_unit in business_units
         ]
 
     @staticmethod
