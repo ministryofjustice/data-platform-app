@@ -50,7 +50,7 @@
           </div>
         {% endfor %}
         <div class="govuk-button-group">
-          <a href="{% url 'projects:project_users_add' project.uuid %}"
+          <a href="{% url 'projects:project_users_add' project.uuid %}?from=review"
              class="govuk-button govuk-button--secondary">Add another member</a>
         </div>
         <div class="govuk-button-group">

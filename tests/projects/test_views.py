@@ -416,6 +416,41 @@ class TestProjectAddUsersFlow:
         assert response.status_code == 200
         assert "form" in response.context
 
+    def test_back_from_reviewed_member_leads_towards_project(
+        self, client, project, project_owner
+    ):
+        selected_user = baker.make("users.User", email="selected.member@example.com")
+        client.force_login(project_owner)
+        session = client.session
+        session["project_user_add_selection"] = {
+            f"project:{project.id}": [member_selection(selected_user)]
+        }
+        session.save()
+
+        response = client.get(reverse("projects:project_users_add", args=[project.uuid]))
+
+        assertInHTML(
+            f'<a href="{reverse("projects:project_users", args=[project.uuid])}" '
+            'class="govuk-back-link">Back</a>',
+            response.content.decode(),
+        )
+
+    def test_back_from_adding_another_member_returns_to_review(
+        self, client, project, project_owner
+    ):
+        client.force_login(project_owner)
+
+        response = client.get(
+            reverse("projects:project_users_add", args=[project.uuid]),
+            {"from": "review"},
+        )
+
+        assertInHTML(
+            f'<a href="{reverse("projects:project_users_add_review", args=[project.uuid])}" '
+            'class="govuk-back-link">Back</a>',
+            response.content.decode(),
+        )
+
     def test_add_member_page_prefills_when_editing(self, client, project, project_owner):
         selected_user = baker.make("users.User", email="editable.member@example.com")
         client.force_login(project_owner)
@@ -493,6 +528,11 @@ class TestProjectAddUsersFlow:
         assert "projects/member_add_review.html" in [t.name for t in response.templates]
         assert selected_user.email in response.content.decode()
         assert "Manage members" in response.content.decode()
+        assertInHTML(
+            f'<a href="{reverse("projects:project_users_add", args=[project.uuid])}?from=review" '
+            'class="govuk-button govuk-button--secondary">Add another member</a>',
+            response.content.decode(),
+        )
 
     def test_review_page_redirects_to_add_member_when_empty(self, client, project, project_owner):
         client.force_login(project_owner)
