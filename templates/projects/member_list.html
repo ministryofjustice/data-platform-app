@@ -5,8 +5,7 @@
   {{ project.name }} members - Justice Data Platform | Ministry of Justice
 {% endblock title %}
 {% block back_link %}
-  <a href="{% url 'projects:project_detail' project.uuid %}"
-     class="govuk-back-link">Back</a>
+  <a href="{% url 'projects:projects_list' %}" class="govuk-back-link">Back to projects</a>
 {% endblock back_link %}
 {% block project_main_content %}
   {% has_project_permission request.user "projects.manage_members" project as can_manage_members %}
