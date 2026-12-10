@@ -79,6 +79,17 @@ class TestProjectUsersListView:
         assertContains(response, 'aria-current="location"', count=1)
         assertInHTML(current_members_link, response.content.decode())
 
+    def test_users_page_back_link_returns_to_project(self, client, project, project_member):
+        client.force_login(project_member)
+
+        response = client.get(reverse("projects:project_users", args=[project.uuid]))
+
+        assertInHTML(
+            f'<a href="{reverse("projects:project_detail", args=[project.uuid])}" '
+            f'class="govuk-back-link">Back to {project.name}</a>',
+            response.content.decode(),
+        )
+
     def test_superuser_can_view_members_without_membership(self, client, superuser, project):
         client.force_login(superuser)
 
