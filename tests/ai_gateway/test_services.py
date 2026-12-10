@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 from ai_gateway.client import AIGatewayClient
 from ai_gateway.exceptions import AIGatewayAPIError
 from ai_gateway.models import Key, Team
-from ai_gateway.services import KeyService, estimate_costs
+from ai_gateway.services import KeyService, MetricsService, estimate_costs
 
 PLAINTEXT_KEY = "sk-plaintext-key-value-123456"
 
@@ -32,6 +32,17 @@ def clear_django_cache():
     cache.clear()
     yield
     cache.clear()
+
+
+@pytest.mark.parametrize("service_class", [KeyService, MetricsService])
+def test_service_factory_closes_configured_client(service_class, gateway_client):
+    with (
+        patch.object(AIGatewayClient, "from_settings", return_value=gateway_client),
+        service_class.from_settings() as service,
+    ):
+        assert isinstance(service, service_class)
+
+    gateway_client.close.assert_called_once_with()
 
 
 class TestMaskKey:

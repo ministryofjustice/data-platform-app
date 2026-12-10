@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import calendar
 import secrets
-from datetime import date, datetime
+from collections import defaultdict
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from math import isfinite
-from typing import Any, NotRequired, TypedDict
+from typing import Any, NotRequired, Self, TypedDict
 
 import sentry_sdk
 import structlog
@@ -15,6 +18,8 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import transaction
+from django.db.models import Count, Q
+from django.db.models.functions import TruncDate
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -26,7 +31,7 @@ from ai_gateway.filtering import exclude_catalogue_models
 from ai_gateway.models import BudgetAlert, BudgetAlertNotification, Key, Team
 from data_platform_app.services import GovUKNotificationsService
 from data_platform_app.utils import build_base_url
-from projects.models import Project
+from projects.models import BusinessUnit, Project
 from users.models import User
 
 DAILY_SPEND_PREVIEW_COUNT = 10
@@ -36,8 +41,27 @@ BUDGET_ALERT_THRESHOLDS = [90, 50]
 _ESTIMATE_TOO_LARGE = (
     "The estimated cost is too large to calculate. Enter smaller token or request values."
 )
+METRICS_START_DATE = date(2026, 7, 31)
+# LiteLLM limits the difference between aggregated endpoint dates to 400 days.
+METRICS_MAX_AGGREGATED_DATE_SPAN = timedelta(days=400)
 
 logger = structlog.get_logger(__name__)
+
+
+class BaseService:
+    """Share the lifecycle of a service's gateway client."""
+
+    def __init__(self, client: AIGatewayClient) -> None:
+        self._client = client
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        self._client.close()
 
 
 class _UsageTotals(TypedDict):
@@ -202,25 +226,16 @@ def estimate_costs(
     }
 
 
-class UsageService:
+class UsageService(BaseService):
     """Coordinates AI Gateway usage reporting for a team."""
 
     def __init__(self, client: AIGatewayClient, team: Team) -> None:
-        self._client = client
+        super().__init__(client)
         self._team = team
 
     @classmethod
-    def from_settings(cls, team: Team) -> UsageService:
+    def from_settings(cls, team: Team) -> Self:
         return cls(AIGatewayClient.from_settings(), team)
-
-    def __enter__(self) -> UsageService:
-        return self
-
-    def __exit__(self, *exc_info: object) -> None:
-        self.close()
-
-    def close(self) -> None:
-        self._client.close()
 
     @cached_property
     def team_info(self) -> dict[str, Any]:
@@ -692,7 +707,7 @@ class UsageService:
         }
 
 
-class KeyService:
+class KeyService(BaseService):
     """Coordinates AI Gateway key operations for a project.
 
     Holds an ``AIGatewayClient`` so related operations share one client and a
@@ -704,23 +719,10 @@ class KeyService:
 
     NO_DEFAULT_MODELS = "no-default-models"
 
-    def __init__(self, client: AIGatewayClient) -> None:
-        self._client = client
-
     @classmethod
-    def from_settings(cls) -> KeyService:
+    def from_settings(cls) -> Self:
         """Build a service backed by a client configured from Django settings."""
         return cls(AIGatewayClient.from_settings())
-
-    def __enter__(self) -> KeyService:
-        return self
-
-    def __exit__(self, *exc_info: object) -> None:
-        self.close()
-
-    def close(self) -> None:
-        """Close the underlying gateway client."""
-        self._client.close()
 
     def list_available_models(self, project: Project) -> list[dict[str, Any]]:
         """Return the models ``project`` may select when creating a key.
@@ -1089,3 +1091,296 @@ class KeyService:
         if len(key) <= 4:
             return "..."
         return f"...{key[-4:]}"
+
+
+@dataclass
+class MetricTotals:
+    """Aggregated gateway usage metrics."""
+
+    requests: int = 0
+    successful_requests: int = 0
+    failed_requests: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    tokens: int = 0
+    spend: float = 0.0
+
+    def add(self, metrics: dict[str, Any]) -> None:
+        """Accumulate gateway usage metrics."""
+        self.requests += metrics["api_requests"]
+        self.successful_requests += metrics["successful_requests"]
+        self.failed_requests += metrics["failed_requests"]
+        self.input_tokens += metrics["prompt_tokens"]
+        self.output_tokens += metrics["completion_tokens"]
+        self.tokens += metrics["total_tokens"]
+        self.spend += metrics["spend"]
+
+
+@dataclass
+class UsageAggregation:
+    """Usage totals accumulated for one reporting period."""
+
+    daily: dict[date, MetricTotals]
+    overall: MetricTotals
+    models: defaultdict[str, MetricTotals]
+    families: defaultdict[str, MetricTotals]
+    business_units: dict[str, MetricTotals]
+
+    @classmethod
+    def for_period(
+        cls,
+        start_date: date,
+        end_date: date,
+        business_units: Iterable[str],
+    ) -> Self:
+        """
+        Create a UsageAggregation instance for the specified reporting period and business units.
+        """
+        day_count = (end_date - start_date).days + 1
+
+        return cls(
+            daily={
+                start_date + timedelta(days=offset): MetricTotals() for offset in range(day_count)
+            },
+            overall=MetricTotals(),
+            models=defaultdict(MetricTotals),
+            families=defaultdict(MetricTotals),
+            business_units={name: MetricTotals() for name in business_units},
+        )
+
+
+class AdoptionMetricsService:
+    """Produce live user and project adoption metrics."""
+
+    def get_metrics(self) -> dict[str, Any]:
+        """Return adoption metrics from the fixed start date through today."""
+        today = timezone.localdate()
+        user_counts = self._get_daily_user_counts()
+        project_counts = self._get_daily_project_counts()
+        return {
+            "totals": {
+                "users": sum(user_counts.values()),
+                "projects": sum(project_counts.values()),
+            },
+            "daily": self._get_daily_adoption(user_counts, project_counts, today),
+            "projects_by_business_unit": self._get_projects_by_business_unit(),
+        }
+
+    @staticmethod
+    def _get_daily_user_counts() -> dict[date, int]:
+        users = (
+            User.objects.annotate(day=TruncDate("date_joined"))
+            .filter(day__gte=METRICS_START_DATE)
+            .values("day")
+            .annotate(total=Count("pk"))
+        )
+        return {row["day"]: row["total"] for row in users}
+
+    @staticmethod
+    def _get_daily_project_counts() -> dict[date, int]:
+        projects = (
+            Project.objects.annotate(day=TruncDate("created"))
+            .filter(day__gte=METRICS_START_DATE)
+            .values("day")
+            .annotate(total=Count("pk"))
+        )
+        return {row["day"]: row["total"] for row in projects}
+
+    @staticmethod
+    def _get_projects_by_business_unit() -> list[dict[str, Any]]:
+        business_units = BusinessUnit.objects.annotate(
+            total=Count(
+                "projects",
+                filter=Q(projects__created__date__gte=METRICS_START_DATE),
+            )
+        ).order_by("name")
+
+        return [
+            {"business_unit": business_unit.name, "projects": business_unit.total}
+            for business_unit in business_units
+        ]
+
+    @staticmethod
+    def _get_daily_adoption(
+        user_counts: dict[date, int], project_counts: dict[date, int], today: date
+    ) -> list[dict[str, Any]]:
+        daily = []
+        current_date = METRICS_START_DATE
+        total_users = 0
+        total_projects = 0
+        while current_date <= today:
+            new_users = user_counts.get(current_date, 0)
+            new_projects = project_counts.get(current_date, 0)
+            total_users += new_users
+            total_projects += new_projects
+            daily.append(
+                {
+                    "date": current_date.isoformat(),
+                    "new_users": new_users,
+                    "total_users": total_users,
+                    "new_projects": new_projects,
+                    "total_projects": total_projects,
+                }
+            )
+            current_date += timedelta(days=1)
+        return daily
+
+
+class UsageMetricsService(BaseService):
+    """Produce live AI Gateway usage metrics."""
+
+    UNKNOWN_MODEL_FAMILY = "Unknown"
+
+    @classmethod
+    def from_settings(cls) -> Self:
+        """Build a service backed by a client configured from Django settings."""
+        return cls(AIGatewayClient.from_settings())
+
+    def get_metrics(self) -> dict[str, Any]:
+        """Return live daily and grouped usage for teams managed by this application."""
+        today = timezone.localdate()
+        teams = dict(
+            Team.objects.order_by("pk").values_list(
+                "litellm_team_id", "project__business_unit__name"
+            )
+        )
+        team_ids = list(teams.keys())
+        business_units = list(dict.fromkeys(teams.values()))
+        aggregation = UsageAggregation.for_period(
+            METRICS_START_DATE,
+            today,
+            business_units,
+        )
+
+        start_date = METRICS_START_DATE.isoformat()
+        end_date = today.isoformat()
+
+        if not team_ids:
+            return self._format_usage_metrics(start_date, end_date, {}, aggregation)
+
+        model_families = self._get_model_families()
+        window_start = METRICS_START_DATE
+        while window_start <= today:
+            window_end = min(window_start + METRICS_MAX_AGGREGATED_DATE_SPAN, today)
+            activity = self._client.team_daily_activity_aggregated(
+                team_ids=team_ids,
+                start_date=window_start.isoformat(),
+                end_date=window_end.isoformat(),
+            )
+            self._aggregate_usage_activity(activity, teams, model_families, aggregation)
+            window_start = window_end + timedelta(days=1)
+        return self._format_usage_metrics(start_date, end_date, model_families, aggregation)
+
+    def _aggregate_usage_activity(
+        self,
+        activity: dict[str, Any],
+        teams: dict[str, str],
+        model_families: dict[str, str],
+        aggregation: UsageAggregation,
+    ) -> None:
+        for daily_activity in activity["results"]:
+            activity_date = date.fromisoformat(daily_activity["date"])
+
+            daily_metrics = daily_activity["metrics"]
+            aggregation.daily[activity_date].add(daily_metrics)
+            aggregation.overall.add(daily_metrics)
+            breakdown = daily_activity["breakdown"]
+
+            for team_id, team_data in breakdown["entities"].items():
+                business_unit = teams[team_id]
+                team_metrics = team_data["metrics"]
+                aggregation.business_units[business_unit].add(team_metrics)
+
+            self._aggregate_model_metrics(breakdown["model_groups"], model_families, aggregation)
+
+    def _format_usage_metrics(
+        self,
+        start_date: str,
+        end_date: str,
+        model_families: dict[str, str],
+        aggregation: UsageAggregation,
+    ) -> dict[str, Any]:
+        daily = [
+            {"date": day.isoformat(), **asdict(metrics)}
+            for day, metrics in aggregation.daily.items()
+        ]
+        by_model = [
+            {
+                "model": model,
+                "family": model_families.get(model, self.UNKNOWN_MODEL_FAMILY),
+                **asdict(metrics),
+            }
+            for model, metrics in self._sort_by_spend(aggregation.models)
+        ]
+        by_model_family = [
+            {"family": family, **asdict(metrics)}
+            for family, metrics in self._sort_by_spend(aggregation.families)
+        ]
+        by_business_unit = [
+            {"business_unit": name, **asdict(metrics)}
+            for name, metrics in self._sort_by_spend(aggregation.business_units)
+        ]
+        return {
+            "period": {"start_date": start_date, "end_date": end_date},
+            "totals": asdict(aggregation.overall),
+            "daily": daily,
+            "by_model": by_model,
+            "by_model_family": by_model_family,
+            "by_business_unit": by_business_unit,
+        }
+
+    def _aggregate_model_metrics(
+        self,
+        model_groups: dict[str, Any],
+        model_families: dict[str, str],
+        aggregation: UsageAggregation,
+    ) -> None:
+        for model, model_data in model_groups.items():
+            metrics = model_data["metrics"]
+            aggregation.models[model].add(metrics)
+            family = model_families.get(model, self.UNKNOWN_MODEL_FAMILY)
+            aggregation.families[family].add(metrics)
+
+    @staticmethod
+    def _sort_by_spend(totals: dict[str, MetricTotals]) -> list[tuple[str, MetricTotals]]:
+        return sorted(totals.items(), key=lambda item: item[1].spend, reverse=True)
+
+    def _get_model_families(self) -> dict[str, str]:
+        """Map gateway model names to their configured model families."""
+        families = {}
+        for model in self._client.list_models_v1_info():
+            model_name = model.get("model_name")
+            family = model.get("litellm_params", {}).get("ai_model_family")
+            if model_name and family:
+                families[model_name] = family
+        return families
+
+
+class MetricsService:
+    """Coordinate live adoption and AI Gateway usage metrics."""
+
+    def __init__(self, client: AIGatewayClient) -> None:
+        self._adoption_service = AdoptionMetricsService()
+        self._usage_service = UsageMetricsService(client)
+
+    @classmethod
+    def from_settings(cls) -> Self:
+        """Build a service backed by a client configured from Django settings."""
+        return cls(AIGatewayClient.from_settings())
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        """Close the gateway client."""
+        self._usage_service.close()
+
+    def get_metrics(self) -> dict[str, Any]:
+        """Return live adoption and usage metrics."""
+        return {
+            "adoption": self._adoption_service.get_metrics(),
+            "usage": self._usage_service.get_metrics(),
+        }

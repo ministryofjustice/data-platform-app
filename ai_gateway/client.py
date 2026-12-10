@@ -232,6 +232,25 @@ class AIGatewayClient:
             page += 1
         return {"results": results}
 
+    def team_daily_activity_aggregated(
+        self, team_ids: list[str], start_date: str, end_date: str
+    ) -> dict[str, Any]:
+        """Return aggregated daily activity for the specified teams and inclusive dates."""
+        if not team_ids:
+            raise ValueError("A non-empty list of valid team IDs is required")
+        return cast(
+            "dict[str, Any]",
+            self._request(
+                "GET",
+                "/team/daily/activity/aggregated",
+                params={
+                    "team_ids": ",".join(team_ids),
+                    "start_date": start_date,
+                    "end_date": end_date,
+                },
+            ),
+        )
+
     def list_team_keys(self, team_id: str) -> list[dict[str, Any]]:
         """Return the full key objects belonging to team ``team_id``.
 

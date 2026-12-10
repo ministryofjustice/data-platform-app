@@ -336,6 +336,37 @@ class TestTeamDailyActivity:
             client.team_daily_activity("team-123", "2026-10-01", "2026-10-31")
 
 
+class TestTeamDailyActivityAggregated:
+    def test_requests_only_specified_teams(self):
+        def handler(request):
+            assert request.method == "GET"
+            assert request.url.path == "/team/daily/activity/aggregated"
+            assert dict(request.url.params) == {
+                "team_ids": "team-123,team-456",
+                "start_date": "2026-10-01",
+                "end_date": "2026-10-31",
+            }
+            return httpx.Response(200, json={"results": []})
+
+        client = build_client(handler)
+
+        assert client.team_daily_activity_aggregated(
+            ["team-123", "team-456"], "2026-10-01", "2026-10-31"
+        ) == {"results": []}
+
+    def test_rejects_empty_team_ids(self):
+        client = build_client(lambda request: pytest.fail("Unexpected gateway request"))
+
+        with pytest.raises(ValueError, match="team"):
+            client.team_daily_activity_aggregated([], "2026-10-01", "2026-10-31")
+
+    def test_propagates_gateway_error(self):
+        client = build_client(lambda request: httpx.Response(503, text="Gateway unavailable"))
+
+        with pytest.raises(AIGatewayAPIError):
+            client.team_daily_activity_aggregated(["team-123"], "2026-10-01", "2026-10-31")
+
+
 class TestListTeamKeys:
     def test_returns_full_key_objects_for_team(self):
         def handler(request):
