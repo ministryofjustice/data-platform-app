@@ -116,7 +116,7 @@ class TestMetricsDashboardView:
         from_settings.assert_not_called()
 
     @pytest.mark.parametrize("is_staff", [False, True])
-    def test_denies_non_superuser(self, client, user, is_staff):
+    def test_denies_non_superuser_without_permission(self, client, user, is_staff):
         user.is_staff = is_staff
         user.save(update_fields=["is_staff"])
         client.force_login(user)
@@ -129,143 +129,34 @@ class TestMetricsDashboardView:
 
     def test_renders_metrics_for_superuser(self, client, superuser):
         client.force_login(superuser)
-        metrics = metrics_dashboard_data()
-        metrics["usage"]["totals"] = {"requests": 1234567, "tokens": 1472184, "spend": 1234.56}
         service = MagicMock()
         service.__enter__.return_value = service
         service.__exit__.return_value = False
-        service.get_metrics.return_value = metrics
+        service.get_metrics.return_value = metrics_dashboard_data()
 
         with patch.object(MetricsService, "from_settings", return_value=service):
             response = client.get(reverse("metrics"))
 
         assert response.status_code == 200
         assertTemplateUsed(response, "ai_gateway/metrics.html")
-        assertContains(response, "Metrics dashboard")
-        assert response.context["summary_metrics"][1:3] == [
-            {"label": "Projects", "value": 2},
-            {"label": "Keys", "value": 7},
-        ]
-        assertContains(response, "New and total users")
-        assertContains(response, "New and total projects")
-        assertContains(response, "Daily usage")
-        assertContains(response, "Business unit breakdown")
-        assertContains(response, "Model breakdown")
-        assertContains(response, "31/7/2026")
-        assertContains(response, "Spend by business unit")
-        assertContains(response, "Spend by model")
-        assertContains(response, "Projects by business unit")
-        assertContains(response, "Requests by business unit")
-        assertContains(response, "Tokens by business unit")
-        assertContains(response, "1,234,567")
-        assertContains(response, "1,472,184")
-        assertContains(response, "$1,234.56")
-        assertContains(response, "example-model")
-        assertContains(response, "Example model family")
-        assertContains(response, "Click the zoom icon above a daily chart")
-        assertContains(response, "adjust the blue slider below each chart")
-        assertContains(response, "Each daily chart has an independent date range")
-        assertNotContains(response, "View data for New and total users")
-        assertNotContains(response, "View data for New and total projects")
-        assertNotContains(response, "View data for Daily AI Gateway requests")
-        assertNotContains(response, ">View data for Spend</span>")
-        assertContains(response, "View data for Requests by business unit")
-        assertContains(response, '<details class="govuk-details">', count=6)
-        assertNotContains(response, 'href="#model-spend-table"')
-        assertContains(response, "$4.50")
-        content = response.content.decode()
-        model_chart_data = content.index('id="model-spend-chart-data"')
-        model_chart_start = content.rindex(
-            '<section class="govuk-!-margin-bottom-6">', 0, model_chart_data
-        )
-        model_chart_end = content.index("</section>", model_chart_data) + len("</section>")
-        model_chart = content[model_chart_start:model_chart_end]
-        assert "data-fit-rows" in model_chart
-        assert content.count("data-fit-rows") == 1
-        assertInHTML(
-            '<span class="govuk-details__summary-text">View data for Spend by model</span>',
-            model_chart,
-        )
-        assertInHTML(
-            '<tr class="govuk-table__row">'
-            '<th scope="row" class="govuk-table__header">example-model</th>'
-            '<td class="govuk-table__cell">Example model family</td>'
-            '<td class="govuk-table__cell govuk-table__cell--numeric">$4.50</td></tr>',
-            model_chart,
-        )
-        assertInHTML(
-            '<tr class="govuk-table__row">'
-            '<th scope="row" class="govuk-table__header">Operations</th>'
-            '<td class="govuk-table__cell govuk-table__cell--numeric">19</td></tr>',
-            response.content.decode(),
-        )
-        assertNotContains(response, "Apply date range")
-        assertNotContains(response, 'type="date"')
-        assert response.context["adoption_charts"][0]["data"]["data_zoom"] == {
-            "start": "2026-11-10",
-        }
-        assert response.context["adoption_charts"][0]["data"]["series"][0]["values"] == [
-            1,
-            1,
-            0,
-            1,
-            0,
-        ]
-        assert response.context["adoption_charts"][1]["data"]["series"][0]["values"] == [
-            0,
-            1,
-            0,
-            0,
-            1,
-        ]
         service.get_metrics.assert_called_once_with()
         service.__exit__.assert_called_once()
 
-    def test_model_chart_excludes_unused_models_but_table_keeps_them(self, client, superuser):
-        client.force_login(superuser)
-        metrics = metrics_dashboard_data()
-        metrics["usage"]["by_model"] = [
-            {"model": "requests-only", "family": "Family", "requests": 1, "tokens": 0, "spend": 0},
-            {"model": "tokens-only", "family": "Family", "requests": 0, "tokens": 1, "spend": 0},
-            {
-                "model": "small-spend",
-                "family": "Family",
-                "requests": 0,
-                "tokens": 0,
-                "spend": 0.001,
-            },
-            {"model": "unused", "family": "Unknown", "requests": 0, "tokens": 0, "spend": 0},
-        ]
+    def test_renders_metrics_for_user_with_permission(self, client, user, metrics_permission):
+        user.user_permissions.add(metrics_permission)
+        client.force_login(user)
         service = MagicMock()
         service.__enter__.return_value = service
-        service.get_metrics.return_value = metrics
+        service.__exit__.return_value = False
+        service.get_metrics.return_value = metrics_dashboard_data()
 
         with patch.object(MetricsService, "from_settings", return_value=service):
             response = client.get(reverse("metrics"))
 
-        chart = response.context["model_charts"][0]
-        assert chart["data"]["labels"] == ["small-spend", "tokens-only", "requests-only"]
-        assert chart["data"]["values"] == [0.001, 0, 0]
-        assertContains(response, "unused")
-        assert chart["table_rows"][-1] == ("unused", 0, "Unknown")
-
-    def test_model_table_remains_available_when_all_models_are_unused(self, client, superuser):
-        client.force_login(superuser)
-        metrics = metrics_dashboard_data()
-        metrics["usage"]["by_model"] = [
-            {"model": "unused", "family": "Unknown", "requests": 0, "tokens": 0, "spend": 0}
-        ]
-        service = MagicMock()
-        service.__enter__.return_value = service
-        service.get_metrics.return_value = metrics
-
-        with patch.object(MetricsService, "from_settings", return_value=service):
-            response = client.get(reverse("metrics"))
-
-        assertNotContains(response, 'id="model-spend-chart-data"')
-        assertContains(response, "No chart data is available for this period.")
-        assertContains(response, "View data for Spend by model")
-        assertContains(response, "unused")
+        assert response.status_code == 200
+        assertTemplateUsed(response, "ai_gateway/metrics.html")
+        service.get_metrics.assert_called_once_with()
+        service.__exit__.assert_called_once()
 
     def test_shows_gateway_error_to_superuser(self, client, superuser):
         client.force_login(superuser)

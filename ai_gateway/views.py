@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 
 import sentry_sdk
 import structlog
-from django.contrib.auth.mixins import UserPassesTestMixin
+from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -97,13 +97,11 @@ class AIModelAvailabilityView(TemplateView):
         return context
 
 
-class MetricsDashboardView(UserPassesTestMixin, TemplateView):
+class MetricsDashboardView(PermissionRequiredMixin, TemplateView):
     """Show service adoption and AI Gateway metrics to superusers."""
 
     template_name = "ai_gateway/metrics.html"
-
-    def test_func(self) -> bool:
-        return self.request.user.is_superuser
+    permission_required = "users.view_metrics"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
