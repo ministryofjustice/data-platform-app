@@ -4,7 +4,7 @@ We welcome bug reports and suggestions for improvements. Your experience and per
 
 ## Raise an issue
 
-If you see a problem or an opportunity to improve our work in this repository, [create a new issue](https://github.com/ministryofjustice/data-platform-app/issues/new) instead of making a pull request.
+If you see a problem or an opportunity to improve our work in this repository, [create a new issue](https://github.com/ministryofjustice/data-platform-app/issues/new) instead of making a pull request. You can suggest a solution, but you do not need to have one to raise an issue.
 
 When raising an issue, tell us:
 
@@ -13,7 +13,7 @@ When raising an issue, tell us:
 - how the problem affects you or your users
 - any relevant examples or evidence
 
-You can suggest a solution, but you do not need to have one to raise an issue.
+This is a public repository, so make sure not to include sensitive information in issues. You can contact us on our [#ask-data-platform Slack channel](https://moj.enterprise.slack.com/archives/C0B949G0J2X) if you think something could be sensitive.
 
 Issues are automatically added to our backlog for the team to review and prioritise in sprint planning.
 
