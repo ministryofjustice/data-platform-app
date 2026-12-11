@@ -145,7 +145,7 @@ class MetricsDashboardView(PermissionRequiredMixin, TemplateView):
                         rows=usage["daily"],
                         label_key="date",
                         value_key="spend",
-                        chart_type="line",
+                        chart_type="bar",
                         default_start_date=default_start_date,
                     ),
                     self._single_metric_chart(
@@ -154,7 +154,7 @@ class MetricsDashboardView(PermissionRequiredMixin, TemplateView):
                         rows=usage["daily"],
                         label_key="date",
                         value_key="requests",
-                        chart_type="line",
+                        chart_type="bar",
                         default_start_date=default_start_date,
                     ),
                 ],
