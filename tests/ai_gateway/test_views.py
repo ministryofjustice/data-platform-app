@@ -139,6 +139,13 @@ class TestMetricsDashboardView:
 
         assert response.status_code == 200
         assertTemplateUsed(response, "ai_gateway/metrics.html")
+        for chart in response.context["adoption_charts"]:
+            assert [
+                (series["type"], series["y_axis_index"]) for series in chart["data"]["series"]
+            ] == [
+                ("bar", 0),
+                ("line", 1),
+            ]
         service.get_metrics.assert_called_once_with()
         service.__exit__.assert_called_once()
 

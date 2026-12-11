@@ -98,7 +98,7 @@ const UsageChart = {
         : undefined;
       const seriesOptions = {
         series: (namedSeries ?? [{ values }]).map((series, index) => {
-          const seriesType = horizontal ? "bar" : chartType;
+          const seriesType = horizontal ? "bar" : (series.type ?? chartType);
           const lineStyle = {
             ...(series.color ? { color: series.color } : {}),
             ...(series.line_style
