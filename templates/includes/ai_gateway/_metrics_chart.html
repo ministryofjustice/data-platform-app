@@ -5,7 +5,7 @@
     {% if chart.has_data %}
       {% if chart.name == "model-spend" %}
         <p class="govuk-body">
-          The chart shows models with requests, tokens or spend. The table also includes models with no recorded usage.
+          The chart shows up to 10 models with usage, ordered by spend. The table includes all models.
         </p>
       {% endif %}
       {% if chart.data.labels %}

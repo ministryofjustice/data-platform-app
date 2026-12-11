@@ -265,11 +265,12 @@ class MetricsDashboardView(PermissionRequiredMixin, TemplateView):
         horizontal: bool = False,
         default_start_date: date | None = None,
     ) -> dict[str, Any]:
-        chart_rows = list(reversed(rows)) if horizontal else rows
+        chart_rows = rows
         if label_key == "model":
-            chart_rows = [
-                row for row in chart_rows if row["requests"] or row["tokens"] or row["spend"]
-            ]
+            chart_rows = [row for row in rows if row["requests"] or row["tokens"] or row["spend"]]
+            chart_rows = chart_rows[:10]
+        if horizontal:
+            chart_rows = list(reversed(chart_rows))
         category_axis_label = {
             "date": "Date",
             "business_unit": "Business unit",
