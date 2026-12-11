@@ -1,0 +1,59 @@
+{% extends "base/base.html" %}
+{% load usage_extras %}
+{% block title %}
+  Metrics dashboard | Justice Data Platform | Ministry of Justice
+{% endblock title %}
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-full">
+      <h1 class="govuk-heading-xl">Metrics dashboard</h1>
+      {% if metrics_error %}
+        {% include "includes/error_message.html" with heading="Metrics unavailable" message=metrics_error only %}
+      {% else %}
+        <p class="govuk-body">Data goes back to {{ metrics_start_date|date:"j/n/Y" }}.</p>
+        <h2 class="govuk-heading-l">Totals</h2>
+        <div class="govuk-grid-row govuk-!-margin-bottom-6">
+          {% for metric in summary_metrics %}
+            <div class="govuk-grid-column-one-third govuk-!-margin-bottom-3">
+              <div class="info-panel">
+                <h2 class="govuk-heading-s govuk-!-margin-bottom-1">{{ metric.label }}</h2>
+                <p class="govuk-heading-m govuk-!-margin-bottom-0">
+                  {% if metric.is_currency %}
+                    {{ metric.value|usd }}
+                  {% else %}
+                    {{ metric.value|floatformat:"0g" }}
+                  {% endif %}
+                </p>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+        <p class="govuk-body">
+          Daily charts show the most recent 30 days by default.
+          Click the zoom icon above a daily chart, then drag across dates to select a range; use restore to reset.
+          You can also adjust the blue slider below each chart. Each daily chart has an independent date range.
+          Cumulative adoption totals remain calculated from the start of the reporting period.
+        </p>
+        <h2 class="govuk-heading-l">Adoption</h2>
+        {% for chart in adoption_charts %}
+          {% include "includes/ai_gateway/_metrics_chart.html" with chart=chart only %}
+        {% endfor %}
+        <h2 class="govuk-heading-l govuk-!-margin-top-6">Daily usage</h2>
+        {% for chart in usage_charts %}
+          {% include "includes/ai_gateway/_metrics_chart.html" with chart=chart only %}
+        {% endfor %}
+        <h2 class="govuk-heading-l govuk-!-margin-top-6">Business unit breakdown</h2>
+        <p class="govuk-body">
+          Business unit and model breakdowns include all available data and are not affected by the daily chart date range.
+        </p>
+        {% for chart in business_unit_charts %}
+          {% include "includes/ai_gateway/_metrics_chart.html" with chart=chart only %}
+        {% endfor %}
+        <h2 class="govuk-heading-l govuk-!-margin-top-6">Model breakdown</h2>
+        {% for chart in model_charts %}
+          {% include "includes/ai_gateway/_metrics_chart.html" with chart=chart only %}
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+{% endblock content %}

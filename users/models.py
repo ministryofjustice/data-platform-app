@@ -72,6 +72,11 @@ class User(AbstractUser):
     USERNAME_FIELD = "oid"
     REQUIRED_FIELDS = []
 
+    class Meta:
+        permissions = [
+            ("view_metrics", "Can view the metrics dashboard"),
+        ]
+
     def __str__(self) -> str:
         return self.username or self.email or str(self.oid)
 

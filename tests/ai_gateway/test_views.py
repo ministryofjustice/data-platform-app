@@ -13,10 +13,10 @@ from pytest_django.asserts import (
     assertTemplateUsed,
 )
 
-from ai_gateway.exceptions import AIGatewayAPIError
+from ai_gateway.exceptions import AIGatewayAPIError, AIGatewayTransportError
 from ai_gateway.filtering import VISIBLE_LIMIT
 from ai_gateway.models import Key
-from ai_gateway.services import UsageService
+from ai_gateway.services import MetricsService, UsageService
 from projects.models import ProjectPermission
 
 PLAINTEXT_KEY = "sk-plaintext-key-value-123456"
@@ -28,6 +28,161 @@ def budget_limit_service(reached: bool):
     service.__exit__.return_value = False
     service.is_at_budget_limit.return_value = reached
     return service
+
+
+def metrics_dashboard_data():
+    return {
+        "adoption": {
+            "totals": {"users": 3, "projects": 2, "keys": 7},
+            "daily": [
+                {
+                    "date": "2026-07-31",
+                    "new_users": 1,
+                    "total_users": 1,
+                    "new_projects": 0,
+                    "total_projects": 0,
+                },
+                {
+                    "date": "2026-08-01",
+                    "new_users": 1,
+                    "total_users": 2,
+                    "new_projects": 1,
+                    "total_projects": 1,
+                },
+                {
+                    "date": "2026-08-02",
+                    "new_users": 0,
+                    "total_users": 2,
+                    "new_projects": 0,
+                    "total_projects": 1,
+                },
+                {
+                    "date": "2026-11-10",
+                    "new_users": 1,
+                    "total_users": 3,
+                    "new_projects": 0,
+                    "total_projects": 1,
+                },
+                {
+                    "date": "2026-12-09",
+                    "new_users": 0,
+                    "total_users": 3,
+                    "new_projects": 1,
+                    "total_projects": 2,
+                },
+            ],
+            "projects_by_business_unit": [{"business_unit": "Operations", "projects": 2}],
+        },
+        "usage": {
+            "period": {"start_date": "2026-07-31", "end_date": "2026-12-09"},
+            "totals": {"requests": 19, "tokens": 320, "spend": 4.5},
+            "daily": [
+                {"date": "2026-07-31", "requests": 2, "tokens": 40, "spend": 0.5},
+                {"date": "2026-08-01", "requests": 3, "tokens": 50, "spend": 1.0},
+                {"date": "2026-08-02", "requests": 0, "tokens": 0, "spend": 0.0},
+                {"date": "2026-11-10", "requests": 5, "tokens": 90, "spend": 1.5},
+                {"date": "2026-12-09", "requests": 9, "tokens": 140, "spend": 1.5},
+            ],
+            "by_business_unit": [
+                {
+                    "business_unit": "Operations",
+                    "requests": 19,
+                    "tokens": 320,
+                    "spend": 4.5,
+                }
+            ],
+            "by_model_family": [
+                {"family": "Example model family", "requests": 19, "tokens": 320, "spend": 4.5}
+            ],
+            "by_model": [
+                {
+                    "model": "example-model",
+                    "family": "Example model family",
+                    "requests": 19,
+                    "tokens": 320,
+                    "spend": 4.5,
+                }
+            ],
+        },
+    }
+
+
+class TestMetricsDashboardView:
+    def test_redirects_anonymous_user_to_login(self, client):
+        with patch("ai_gateway.views.MetricsService.from_settings") as from_settings:
+            response = client.get(reverse("metrics"))
+
+        assert response.status_code == 302
+        from_settings.assert_not_called()
+
+    @pytest.mark.parametrize("is_staff", [False, True])
+    def test_denies_non_superuser_without_permission(self, client, user, is_staff):
+        user.is_staff = is_staff
+        user.save(update_fields=["is_staff"])
+        client.force_login(user)
+
+        with patch("ai_gateway.views.MetricsService.from_settings") as from_settings:
+            response = client.get(reverse("metrics"))
+
+        assert response.status_code == 403
+        from_settings.assert_not_called()
+
+    def test_renders_metrics_for_superuser(self, client, superuser):
+        client.force_login(superuser)
+        service = MagicMock()
+        service.__enter__.return_value = service
+        service.__exit__.return_value = False
+        service.get_metrics.return_value = metrics_dashboard_data()
+
+        with patch.object(MetricsService, "from_settings", return_value=service):
+            response = client.get(reverse("metrics"))
+
+        assert response.status_code == 200
+        assertTemplateUsed(response, "ai_gateway/metrics.html")
+        for chart in response.context["adoption_charts"]:
+            assert [
+                (series["type"], series["y_axis_index"]) for series in chart["data"]["series"]
+            ] == [
+                ("bar", 0),
+                ("line", 1),
+            ]
+        service.get_metrics.assert_called_once_with()
+        service.__exit__.assert_called_once()
+
+    def test_renders_metrics_for_user_with_permission(self, client, user, metrics_permission):
+        user.user_permissions.add(metrics_permission)
+        client.force_login(user)
+        service = MagicMock()
+        service.__enter__.return_value = service
+        service.__exit__.return_value = False
+        service.get_metrics.return_value = metrics_dashboard_data()
+
+        with patch.object(MetricsService, "from_settings", return_value=service):
+            response = client.get(reverse("metrics"))
+
+        assert response.status_code == 200
+        assertTemplateUsed(response, "ai_gateway/metrics.html")
+        service.get_metrics.assert_called_once_with()
+        service.__exit__.assert_called_once()
+
+    def test_shows_gateway_error_to_superuser(self, client, superuser):
+        client.force_login(superuser)
+        service = MagicMock()
+        service.__enter__.return_value = service
+        service.__exit__.return_value = False
+        service.get_metrics.side_effect = AIGatewayTransportError("unavailable")
+
+        with (
+            patch.object(MetricsService, "from_settings", return_value=service),
+            patch("ai_gateway.views.sentry_sdk.capture_exception") as capture_exception,
+        ):
+            response = client.get(reverse("metrics"))
+
+        assert response.status_code == 200
+        assertContains(response, "AI Gateway usage metrics are temporarily unavailable.")
+        assertNotContains(response, "New and total users")
+        capture_exception.assert_called_once_with(service.get_metrics.side_effect)
+        service.__exit__.assert_called_once()
 
 
 class TestKeyListView:

@@ -1150,7 +1150,7 @@ class UsageAggregation:
 
 
 class AdoptionMetricsService:
-    """Produce live user and project adoption metrics."""
+    """Produce live user, project and key adoption metrics."""
 
     def get_metrics(self) -> dict[str, Any]:
         """Return adoption metrics from the fixed start date through today."""
@@ -1161,6 +1161,7 @@ class AdoptionMetricsService:
             "totals": {
                 "users": sum(user_counts.values()),
                 "projects": sum(project_counts.values()),
+                "keys": Key.objects.filter(created__date__gte=METRICS_START_DATE).count(),
             },
             "daily": self._get_daily_adoption(user_counts, project_counts, today),
             "projects_by_business_unit": self._get_projects_by_business_unit(),
