@@ -476,6 +476,12 @@ class ProjectAddUsersView(
     def get_entry_url(self):
         return reverse("projects:project_users", kwargs={"uuid": self.get_project().uuid})
 
+    def get_back_url(self):
+        # Only explicit review actions return to review; otherwise Back would loop.
+        if self.get_editing_oid() or self.request.GET.get("from") == "review":
+            return self.get_review_url()
+        return self.get_entry_url()
+
     def get_cancel_url(self):
         return reverse("projects:project_users", kwargs={"uuid": self.get_project().uuid})
 
