@@ -234,6 +234,7 @@ class TestLandingView:
 
         assertContains(response, 'class="govuk-phase-banner govuk-width-container"', count=1)
         assertContains(response, "This is a new service and is still in development.")
+        assertContains(response, 'href="https://www.gov.uk/help/beta"')
 
 
 class TestAICostUsageCalculatorView:
