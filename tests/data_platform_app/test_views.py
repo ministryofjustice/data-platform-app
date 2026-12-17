@@ -99,6 +99,11 @@ class TestHomeView:
             'abc123def456">abc123def456</a>',
         )
 
+    def test_home_page_does_not_show_beta_banner(self, client):
+        response = client.get(reverse("home"))
+
+        assertNotContains(response, 'class="govuk-phase-banner govuk-width-container"')
+
 
 class TestRoadmapView:
     """Tests for the RoadmapView at '/roadmap/'."""
@@ -221,6 +226,14 @@ class TestLandingView:
         response = client.get(reverse("landing"))
 
         assertContains(response, 'href="https://find-moj-data.service.justice.gov.uk/"')
+
+    def test_landing_page_shows_beta_banner(self, client, user):
+        client.force_login(user)
+
+        response = client.get(reverse("landing"))
+
+        assertContains(response, 'class="govuk-phase-banner govuk-width-container"', count=1)
+        assertContains(response, "This is a new service and is still in development.")
 
 
 class TestAICostUsageCalculatorView:
