@@ -1748,6 +1748,8 @@ class TestAICostUsageCalculatorView:
 
         assert response.status_code == 200
         assertTemplateUsed(response, "ai_gateway/ai_cost_usage_calculator.html")
+        assertContains(response, 'class="govuk-phase-banner govuk-width-container"', count=1)
+        assertContains(response, "This is a new service and is still in development.")
 
     def test_valid_post_renders_estimate(self, client, user, key_service):
         key_service.list_public_models.return_value = self.CALCULATOR_MODELS
