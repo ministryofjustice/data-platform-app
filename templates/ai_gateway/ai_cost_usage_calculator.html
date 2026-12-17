@@ -43,7 +43,7 @@
         <div class="info-panel">
           <form method="post">
             {% csrf_token %}
-            <h4 class="govuk-heading-m">Usage period</h4>
+            <h2 class="govuk-heading-m">Usage period</h2>
             <div class="govuk-form-group{% if usage_period_form.usage_period.errors %} govuk-form-group--error{% endif %}">
               <fieldset class="govuk-fieldset">
                 <legend class="govuk-visually-hidden">Usage period</legend>
@@ -80,7 +80,7 @@
                  data-layout="inline">
               <div class="govuk-form-group{% if formset_has_errors %} govuk-form-group--error{% endif %}"
                    id="models-usage-rates">
-                <h4 class="govuk-heading-m">Models and usage rates</h4>
+                <h2 class="govuk-heading-m">Models and usage rates</h2>
                 {% if formset_has_errors %}
                   <p class="govuk-error-message">
                     <span class="govuk-visually-hidden">Error:</span> Finish entering model and usage details
@@ -197,7 +197,7 @@
               <button type="submit"
                       class="govuk-button"
                       data-module="govuk-button">Estimate cost</button>
-              <a href="{% url 'ai_cost_usage_calculator' %}" class="govuk-link">Reset</a>
+              <a href="{% url 'ai_cost_usage_calculator' %}" class="govuk-link">Clear</a>
             </div>
           </form>
         </div>
@@ -207,7 +207,7 @@
       <div id="estimate-result" class="govuk-grid-row">
         <div class="govuk-grid-column-full">
           <div class="app-cost-estimate-panel">
-            <h4 class="govuk-heading-l">Estimated cost</h4>
+            <h2 class="govuk-heading-l">Estimated cost</h2>
             <p class="govuk-body">Estimated figures are subject to change.</p>
             <div class="app-cost-estimate-summary">
               <div class="app-cost-estimate-summary__item">
