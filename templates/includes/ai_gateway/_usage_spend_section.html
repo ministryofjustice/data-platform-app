@@ -19,7 +19,7 @@
     <{{ heading_level }} class="govuk-heading-s govuk-!-margin-bottom-2">{{ heading }}</{{ heading_level }}>
   {% endif %}
   {% if rows %}
-    {% include "includes/ai_gateway/_usage_view_toggle.html" with param_name=chart_name current_view="table" only %}
+    {% include "includes/ai_gateway/_usage_view_toggle.html" with param_name=chart_name current_view="table" usage_label=usage_label only %}
     <div class="app-usage-view{% if show_tokens %} app-usage-token-table{% endif %}"
          data-view="table"
          {% if show_tokens %}role="region" aria-label="{{ column_label }} usage table" tabindex="0"{% endif %}>

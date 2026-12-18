@@ -18,7 +18,9 @@
           <fieldset class="govuk-fieldset"
                     aria-describedby="add-user-hint"
                     id="{{ form.add_user.auto_id }}">
-            <h3 class="govuk-heading-m">Do you want to add project members now?</h3>
+            <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
+              <h2 class="govuk-heading-m">Do you want to add project members now?</h2>
+            </legend>
             <div class="govuk-hint" id="add-user-hint">You can also add members later</div>
             {% for error in form.add_user.errors %}
               <p class="govuk-error-message">
