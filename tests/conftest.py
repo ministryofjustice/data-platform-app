@@ -2,11 +2,13 @@ from unittest.mock import create_autospec, patch
 
 import pytest
 from django.contrib.auth.models import Permission
+from django.contrib.contenttypes.models import ContentType
 from model_bakery import baker
 
 from ai_gateway.services import KeyService
 from projects.models import ProjectMembership, ProjectMembershipPermission, ProjectPermission
 from projects.services import ProjectMembershipNotificationService, ProjectService
+from users.models import User
 
 
 @pytest.fixture
@@ -167,3 +169,12 @@ def project_service():
 
     with patch("projects.views.ProjectService.from_request", return_value=service):
         yield service
+
+
+@pytest.fixture
+def metrics_permission():
+    content_type = ContentType.objects.get_for_model(User)
+    return Permission.objects.get(
+        codename="view_metrics",
+        content_type=content_type,
+    )

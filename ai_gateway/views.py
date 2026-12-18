@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from datetime import date, timedelta
 from functools import cached_property
 from typing import Any
 from urllib.parse import urlencode
 
 import sentry_sdk
 import structlog
+from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -27,7 +29,9 @@ from ai_gateway.mixins import BudgetLimitBannerMixin
 from ai_gateway.models import Key, Team
 from ai_gateway.services import (
     DAILY_SPEND_PREVIEW_COUNT,
+    METRICS_START_DATE,
     KeyService,
+    MetricsService,
     UsageService,
     estimate_costs,
 )
@@ -91,6 +95,220 @@ class AIModelAvailabilityView(TemplateView):
             }
         )
         return context
+
+
+class MetricsDashboardView(PermissionRequiredMixin, TemplateView):
+    """Show service adoption and AI Gateway metrics to superusers."""
+
+    template_name = "ai_gateway/metrics.html"
+    permission_required = "users.view_metrics"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        try:
+            with MetricsService.from_settings() as service:
+                metrics = service.get_metrics()
+        except AIGatewayError as error:
+            sentry_sdk.capture_exception(error)
+            context["metrics_error"] = (
+                "AI Gateway usage metrics are temporarily unavailable. Please try again later."
+            )
+            return context
+
+        adoption = metrics["adoption"]
+        usage = metrics["usage"]
+        reporting_date = date.fromisoformat(usage["period"]["end_date"])
+        default_start_date = max(METRICS_START_DATE, reporting_date - timedelta(days=29))
+        context.update(
+            {
+                "metrics_start_date": METRICS_START_DATE,
+                "summary_metrics": [
+                    {"label": "Users", "value": adoption["totals"]["users"]},
+                    {"label": "Projects", "value": adoption["totals"]["projects"]},
+                    {"label": "Keys", "value": adoption["totals"]["keys"]},
+                    {"label": "Requests", "value": usage["totals"]["requests"]},
+                    {"label": "Tokens", "value": usage["totals"]["tokens"]},
+                    {
+                        "label": "AI Gateway spend",
+                        "value": usage["totals"]["spend"],
+                        "is_currency": True,
+                    },
+                ],
+                "adoption_charts": [
+                    self._adoption_chart(adoption["daily"], default_start_date, "users"),
+                    self._adoption_chart(adoption["daily"], default_start_date, "projects"),
+                ],
+                "usage_charts": [
+                    self._single_metric_chart(
+                        name="daily-spend",
+                        title="Spend",
+                        rows=usage["daily"],
+                        label_key="date",
+                        value_key="spend",
+                        chart_type="bar",
+                        default_start_date=default_start_date,
+                    ),
+                    self._single_metric_chart(
+                        name="Requests",
+                        title="Daily AI Gateway requests",
+                        rows=usage["daily"],
+                        label_key="date",
+                        value_key="requests",
+                        chart_type="bar",
+                        default_start_date=default_start_date,
+                    ),
+                ],
+                "business_unit_charts": [
+                    self._single_metric_chart(
+                        name="business-unit-spend",
+                        title="Spend by business unit",
+                        rows=usage["by_business_unit"],
+                        label_key="business_unit",
+                        value_key="spend",
+                        horizontal=True,
+                    ),
+                    self._single_metric_chart(
+                        name="business-unit-projects",
+                        title="Projects by business unit",
+                        rows=adoption["projects_by_business_unit"],
+                        label_key="business_unit",
+                        value_key="projects",
+                        horizontal=True,
+                    ),
+                    self._single_metric_chart(
+                        name="business-unit-requests",
+                        title="Requests by business unit",
+                        rows=usage["by_business_unit"],
+                        label_key="business_unit",
+                        value_key="requests",
+                        horizontal=True,
+                    ),
+                    self._single_metric_chart(
+                        name="business-unit-tokens",
+                        title="Tokens by business unit",
+                        rows=usage["by_business_unit"],
+                        label_key="business_unit",
+                        value_key="tokens",
+                        horizontal=True,
+                    ),
+                ],
+                "model_charts": [
+                    self._single_metric_chart(
+                        name="model-spend",
+                        title="Spend by model",
+                        rows=usage["by_model"],
+                        label_key="model",
+                        value_key="spend",
+                        horizontal=True,
+                    ),
+                    self._single_metric_chart(
+                        name="model-family-spend",
+                        title="Spend by model family",
+                        rows=usage["by_model_family"],
+                        label_key="family",
+                        value_key="spend",
+                        horizontal=True,
+                    ),
+                ],
+            }
+        )
+        return context
+
+    @staticmethod
+    def _adoption_chart(
+        rows: list[dict[str, Any]], default_start_date: date, metric: str
+    ) -> dict[str, Any]:
+        new_key = f"new_{metric}"
+        total_key = f"total_{metric}"
+        colour = "#1d70b8" if metric == "users" else "#4b9b7d"
+        return {
+            "name": f"daily-{metric}",
+            "title": f"New and total {metric}",
+            "accessible_label": f"Daily new and cumulative {metric}",
+            "has_data": bool(rows),
+            "data": {
+                "labels": [row["date"] for row in rows],
+                "series": [
+                    {
+                        "name": f"New {metric}",
+                        "values": [row[new_key] for row in rows],
+                        "type": "bar",
+                        "y_axis_index": 0,
+                        "color": colour,
+                    },
+                    {
+                        "name": f"Total {metric}",
+                        "values": [row[total_key] for row in rows],
+                        "type": "line",
+                        "y_axis_index": 1,
+                        "line_style": "dashed",
+                        "color": "#0b0c0c",
+                    },
+                ],
+                "category_axis_label": "Date",
+                "value_axis_label": f"New {metric}",
+                "secondary_value_axis_label": "Cumulative total",
+                "value_format": "count",
+                "data_zoom": {"start": default_start_date.isoformat()},
+            },
+        }
+
+    @staticmethod
+    def _single_metric_chart(
+        *,
+        name: str,
+        title: str,
+        rows: list[dict[str, Any]],
+        label_key: str,
+        value_key: str,
+        chart_type: str = "bar",
+        horizontal: bool = False,
+        default_start_date: date | None = None,
+    ) -> dict[str, Any]:
+        chart_rows = rows
+        if label_key == "model":
+            chart_rows = [row for row in rows if row["requests"] or row["tokens"] or row["spend"]]
+            chart_rows = chart_rows[:10]
+        if horizontal:
+            chart_rows = list(reversed(chart_rows))
+        category_axis_label = {
+            "date": "Date",
+            "business_unit": "Business unit",
+            "model": "Model",
+            "family": "Model family",
+        }[label_key]
+        value_axis_label = {
+            "spend": "Spend (USD)",
+            "requests": "Requests",
+            "projects": "Projects",
+            "tokens": "Tokens",
+        }[value_key]
+        chart_data = {
+            "labels": [row[label_key] for row in chart_rows],
+            "values": [row[value_key] for row in chart_rows],
+            "category_axis_label": category_axis_label,
+            "value_axis_label": value_axis_label,
+            "value_format": "currency" if value_key == "spend" else "count",
+            "chart_type": chart_type,
+        }
+        if horizontal:
+            chart_data["horizontal"] = True
+        if default_start_date:
+            chart_data["data_zoom"] = {"start": default_start_date.isoformat()}
+
+        chart = {
+            "name": name,
+            "title": title,
+            "accessible_label": title,
+            "has_data": bool(rows),
+            "data": chart_data,
+        }
+        if horizontal:
+            if label_key == "model":
+                chart["table_rows"] = [(row["model"], row["spend"], row["family"]) for row in rows]
+            else:
+                chart["table_rows"] = [(row[label_key], row[value_key]) for row in chart_rows]
+        return chart
 
 
 class AICostUsageCalculatorView(TemplateView):
