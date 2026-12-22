@@ -16,7 +16,7 @@
       <form method="post" novalidate>
         {% csrf_token %}
         {% for field in form %}
-          <div class="govuk-form-group{% if form.field.errors %} govuk-form-group--error{% endif %}">
+          <div class="govuk-form-group{% if field.errors %} govuk-form-group--error{% endif %}">
             <label class="govuk-label govuk-label--m"
                    for="{{ field.id_for_label }}">{{ field.label }}</label>
             <div class="govuk-hint">{{ field.help_text }}</div>
