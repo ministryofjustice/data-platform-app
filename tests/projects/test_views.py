@@ -63,6 +63,61 @@ class TestDetailView:
         assert response.status_code == 200
 
 
+class TestProjectEditView:
+    def test_edit_updates_description_without_changing_other_project_details(
+        self, client, project, project_owner, project_member, business_unit
+    ):
+        original_name = project.name
+        original_business_unit_id = project.business_unit_id
+        project.created_by = project_member
+        project.save(update_fields=["created_by"])
+        client.force_login(project_owner)
+
+        response = client.post(
+            reverse("projects:project_edit", args=[project.uuid]),
+            {
+                "description": "Updated project description",
+                "name": "Changed project name",
+                "business_unit": business_unit.pk,
+            },
+        )
+
+        project.refresh_from_db()
+        assert response.status_code == 302
+        assert response.url == reverse("projects:project_detail", args=[project.uuid])
+        assert project.description == "Updated project description"
+        assert project.name == original_name
+        assert project.business_unit_id == original_business_unit_id
+
+    def test_project_member_cannot_edit_project(self, client, project, project_member):
+        original_description = project.description
+        project.created_by = project_member
+        project.save(update_fields=["created_by"])
+        client.force_login(project_member)
+
+        response = client.post(
+            reverse("projects:project_edit", args=[project.uuid]),
+            {"description": "Changed by a non-owner"},
+        )
+
+        project.refresh_from_db()
+        assert response.status_code == 404
+        assert project.description == original_description
+
+    def test_superuser_can_edit_project_without_membership(self, client, project, superuser):
+        client.force_login(superuser)
+
+        response = client.post(
+            reverse("projects:project_edit", args=[project.uuid]),
+            {"description": "Updated by a superuser"},
+        )
+
+        project.refresh_from_db()
+        assert response.status_code == 302
+        assert response.url == reverse("projects:project_detail", args=[project.uuid])
+        assert project.description == "Updated by a superuser"
+
+
 class TestProjectUsersListView:
     """Tests for the ProjectUsersListView at '/projects/<uuid>/users/'"""
 

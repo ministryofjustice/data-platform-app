@@ -132,3 +132,23 @@ class ProjectCreateAddUsersDecisionForm(forms.Form):
             "required": "Choose yes or no",
         },
     )
+
+
+class ProjectEditForm(forms.ModelForm):
+    class Meta:
+        model = Project
+        fields = ["description"]
+        widgets = {
+            "description": forms.Textarea(attrs={"class": "govuk-textarea", "rows": 5}),
+        }
+        labels = {
+            "description": "Description",
+        }
+        error_messages = {
+            "description": {
+                "required": "Enter a description",
+            },
+        }
+        help_texts = {
+            "description": "Enter a short description of the project purpose",
+        }

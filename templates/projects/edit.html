@@ -1,0 +1,43 @@
+{% extends "base/base.html" %}
+{% block title %}
+  Edit a project - Justice Data Platform | Ministry of Justice
+{% endblock title %}
+{% block back_link %}
+  <a href="{{ project.get_absolute_url }}" class="govuk-back-link">Back to projects</a>
+{% endblock back_link %}
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% if form.errors %}
+        {% include "includes/forms/_error_summary.html" with form=form only %}
+      {% endif %}
+      <span class="govuk-caption-l">Edit</span>
+      <h1 class="govuk-heading-l">{{ project.name }}</h1>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="govuk-form-group{% if field.errors %} govuk-form-group--error{% endif %}">
+            <label class="govuk-label govuk-label--m"
+                   for="{{ field.id_for_label }}">{{ field.label }}</label>
+            <div class="govuk-hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>
+            {% if field.errors %}
+              <div id="{{ field.auto_id }}_error">
+                {% for error in field.errors %}
+                  <p class="govuk-error-message">
+                    <span class="govuk-visually-hidden">Error:</span>
+                    {{ error }}
+                  </p>
+                {% endfor %}
+              </div>
+            {% endif %}
+            {{ field }}
+          </div>
+        {% endfor %}
+        <div class="govuk-button-group">
+          <button type="submit" class="govuk-button">Save</button>
+          <a href="{{ project.get_absolute_url }}" class="govuk-link">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock content %}

@@ -8,7 +8,7 @@ from django.urls import reverse, reverse_lazy
 from django.utils.functional import cached_property
 from django.views.generic.base import TemplateView, View
 from django.views.generic.detail import DetailView
-from django.views.generic.edit import DeleteView, FormView
+from django.views.generic.edit import DeleteView, FormView, UpdateView
 from django.views.generic.list import ListView
 
 from ai_gateway.exceptions import AIGatewayError
@@ -18,6 +18,7 @@ from ai_gateway.services import KeyService
 from projects.forms import (
     ProjectCreateAddUsersDecisionForm,
     ProjectCreateForm,
+    ProjectEditForm,
     ProjectMemberForm,
     ProjectMemberPermissionsForm,
 )
@@ -136,6 +137,21 @@ class ProjectDetailView(
         context = super().get_context_data(**kwargs)
         context["error_message"] = self.request.session.pop("error_message", None)
         return context
+
+
+class ProjectEditView(
+    ProjectAccessMixin,
+    UUIDObjectMixin,
+    UpdateView,
+):
+    template_name = "projects/edit.html"
+    context_object_name = "project"
+    model = Project
+    form_class = ProjectEditForm
+
+    def get_queryset(self):
+        owned_projects = Project.objects.filter(owner=self.request.user)
+        return self.get_accessible_projects(owned_projects)
 
 
 class ProjectCreateView(FormView):

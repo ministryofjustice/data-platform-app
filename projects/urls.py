@@ -11,6 +11,7 @@ from projects.views import (
     ProjectCreateView,
     ProjectDeleteView,
     ProjectDetailView,
+    ProjectEditView,
     ProjectListView,
     ProjectMemberEditView,
     ProjectRemoveUserView,
@@ -38,6 +39,7 @@ urlpatterns = [
     ),
     path("create/confirm/", ProjectCreateConfirmView.as_view(), name="project_create_confirm"),
     path("<uuid:uuid>/", ProjectDetailView.as_view(), name="project_detail"),
+    path("<uuid:uuid>/edit/", ProjectEditView.as_view(), name="project_edit"),
     path("<uuid:uuid>/users/", ProjectUsersListView.as_view(), name="project_users"),
     path("<uuid:uuid>/users/add/", ProjectAddUsersView.as_view(), name="project_users_add"),
     path(
