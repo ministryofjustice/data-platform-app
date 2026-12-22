@@ -224,7 +224,9 @@ FIELD_ENCRYPTION_KEYS = [
 ]
 
 FEATURE_FLAGS = {
-    "AI_GATEWAY_COSTS": os.environ.get("FEATURE_AI_GATEWAY_COSTS", "False").strip().lower()
+    "FEATURE_MODEL_DEPRECATION_EMAILS": os.environ.get("FEATURE_MODEL_DEPRECATION_EMAILS", "False")
+    .strip()
+    .lower()
     == "true",
 }
 

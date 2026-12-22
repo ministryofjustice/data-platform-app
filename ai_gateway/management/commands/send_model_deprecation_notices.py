@@ -12,6 +12,7 @@ from ai_gateway.client import AIGatewayClient
 from ai_gateway.exceptions import AIGatewayError
 from ai_gateway.model_deprecations import ModelDeprecation, send_model_deprecation_notification
 from ai_gateway.models import Key, ModelDeprecationNotification
+from data_platform_app.feature_flags import feature_enabled
 from data_platform_app.services import GovUKNotificationError, GovUKNotificationsService
 
 
@@ -21,6 +22,10 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if not settings.NOTIFY_MODEL_DEPRECATION_TEMPLATE_ID:
             raise CommandError("Missing Notify setting: NOTIFY_MODEL_DEPRECATION_TEMPLATE_ID")
+
+        if not feature_enabled("FEATURE_MODEL_DEPRECATION_EMAILS"):
+            self.stdout.write("Model deprecation emails are disabled.")
+            return
 
         notifications_service = GovUKNotificationsService.from_settings()
         client = AIGatewayClient.from_settings()
