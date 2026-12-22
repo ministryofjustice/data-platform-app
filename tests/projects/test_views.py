@@ -63,6 +63,31 @@ class TestDetailView:
         assert response.status_code == 200
 
 
+class TestProjectEditView:
+    def test_edit_updates_description_without_changing_other_project_details(
+        self, client, project, project_owner, business_unit
+    ):
+        original_name = project.name
+        original_business_unit_id = project.business_unit_id
+        client.force_login(project_owner)
+
+        response = client.post(
+            reverse("projects:project_edit", args=[project.uuid]),
+            {
+                "description": "Updated project description",
+                "name": "Changed project name",
+                "business_unit": business_unit.pk,
+            },
+        )
+
+        project.refresh_from_db()
+        assert response.status_code == 302
+        assert response.url == reverse("projects:project_detail", args=[project.uuid])
+        assert project.description == "Updated project description"
+        assert project.name == original_name
+        assert project.business_unit_id == original_business_unit_id
+
+
 class TestProjectUsersListView:
     """Tests for the ProjectUsersListView at '/projects/<uuid>/users/'"""
 
