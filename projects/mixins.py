@@ -18,12 +18,11 @@ class ProjectAccessMixin:
     """Limit project querysets to memberships, except for superusers."""
 
     def get_accessible_projects(self, queryset=None):
+        if self.request.user.is_superuser:
+            return Project.objects.all()
 
         if queryset is None:
             queryset = Project.objects.all()
-
-        if self.request.user.is_superuser:
-            return queryset
 
         filters = {"memberships__user": self.request.user}
         return queryset.filter(**filters).distinct()

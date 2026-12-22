@@ -150,7 +150,8 @@ class ProjectEditView(
     form_class = ProjectEditForm
 
     def get_queryset(self):
-        return self.get_accessible_projects()
+        owned_projects = Project.objects.filter(owner=self.request.user)
+        return self.get_accessible_projects(owned_projects)
 
 
 class ProjectCreateView(FormView):

@@ -25,9 +25,11 @@
       <p class="govuk-body govuk-!-margin-bottom-0">{{ project.description }}</p>
     </div>
     <div class="govuk-grid-column-one-third govuk-!-text-align-right">
-      <a class="govuk-link"
-         href="{% url 'projects:project_edit' project.uuid %}"
-         aria-label="Edit project description">Edit</a>
+      {% if project.owner == request.user %}
+        <a class="govuk-link"
+           href="{% url 'projects:project_edit' project.uuid %}"
+           aria-label="Edit project description">Edit</a>
+      {% endif %}
     </div>
   </div>
   <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
