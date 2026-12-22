@@ -48,6 +48,4 @@ FIELD_ENCRYPTION_KEYS = [Fernet.generate_key().decode()]
 
 APP_ENV = "test"
 
-FEATURE_FLAGS = {
-    "AI_GATEWAY_COSTS": True,  # Enable this feature flag in tests
-}
+FEATURE_FLAGS = {"FEATURE_MODEL_DEPRECATION_EMAILS": True, "FEATURE_BETA_BANNER": True}

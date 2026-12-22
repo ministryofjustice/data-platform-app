@@ -31,7 +31,6 @@ from ai_gateway.services import (
     UsageService,
     estimate_costs,
 )
-from data_platform_app.mixins import FeatureRequiredMixin
 from projects.mixins import (
     ExistingProjectMixin,
     ProjectLayoutContextMixin,
@@ -183,7 +182,6 @@ class AICostUsageCalculatorView(TemplateView):
 
 class UsageView(
     BudgetLimitBannerMixin,
-    FeatureRequiredMixin,
     ExistingProjectMixin,
     ProjectLayoutContextMixin,
     TemplateView,
@@ -194,7 +192,6 @@ class UsageView(
     """
 
     template_name = "ai_gateway/usage.html"
-    feature_flag = "AI_GATEWAY_COSTS"
     active_project_section = "ai_gateway"
     active_ai_gateway_section = "usage"
     budget_limit_banner_auto = False
