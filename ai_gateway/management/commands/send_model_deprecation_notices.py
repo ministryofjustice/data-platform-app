@@ -20,12 +20,12 @@ class Command(BaseCommand):
     help = "Send model deprecation notices to affected project members."
 
     def handle(self, *args, **options):
-        if not settings.NOTIFY_MODEL_DEPRECATION_TEMPLATE_ID:
-            raise CommandError("Missing Notify setting: NOTIFY_MODEL_DEPRECATION_TEMPLATE_ID")
-
         if not feature_enabled("FEATURE_MODEL_DEPRECATION_EMAILS"):
             self.stdout.write("Model deprecation emails are disabled.")
             return
+
+        if not settings.NOTIFY_MODEL_DEPRECATION_TEMPLATE_ID:
+            raise CommandError("Missing Notify setting: NOTIFY_MODEL_DEPRECATION_TEMPLATE_ID")
 
         notifications_service = GovUKNotificationsService.from_settings()
         client = AIGatewayClient.from_settings()
