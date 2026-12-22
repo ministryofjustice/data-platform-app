@@ -58,7 +58,7 @@
       {% include "includes/service_navigation.html" %}
     {% endblock nav %}
     {% block phase_banner %}
-      {% if on_app_route %}
+      {% if FEATURE_FLAGS.FEATURE_BETA_BANNER and on_app_route %}
         {% include "includes/phase_banner.html" %}
       {% endif %}
     {% endblock phase_banner %}

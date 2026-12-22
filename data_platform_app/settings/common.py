@@ -228,6 +228,8 @@ FEATURE_FLAGS = {
     .strip()
     .lower()
     == "true",
+    "FEATURE_BETA_BANNER": os.environ.get("FEATURE_BETA_BANNER", "False").strip().lower()
+    == "true",
 }
 
 # Logging configuration

@@ -148,6 +148,8 @@ app:
       value: "1"
     - name: FEATURE_MODEL_DEPRECATION_EMAILS
       value: "False"
+    - name: FEATURE_BETA_BANNER
+      value: "False"
     - name: E2E_AUTH_ENABLED
       value: "false"
     - name: E2E_AUTH_TOKEN
