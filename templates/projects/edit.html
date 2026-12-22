@@ -19,14 +19,16 @@
           <div class="govuk-form-group{% if field.errors %} govuk-form-group--error{% endif %}">
             <label class="govuk-label govuk-label--m"
                    for="{{ field.id_for_label }}">{{ field.label }}</label>
-            <div class="govuk-hint">{{ field.help_text }}</div>
+            <div class="govuk-hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>
             {% if field.errors %}
-              {% for error in field.errors %}
-                <p class="govuk-error-message">
-                  <span class="govuk-visually-hidden">Error:</span>
-                  {{ error }}
-                </p>
-              {% endfor %}
+              <div id="{{ field.auto_id }}_error">
+                {% for error in field.errors %}
+                  <p class="govuk-error-message">
+                    <span class="govuk-visually-hidden">Error:</span>
+                    {{ error }}
+                  </p>
+                {% endfor %}
+              </div>
             {% endif %}
             {{ field }}
           </div>
