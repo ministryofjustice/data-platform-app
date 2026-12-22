@@ -25,7 +25,7 @@
       <p class="govuk-body govuk-!-margin-bottom-0">{{ project.description }}</p>
     </div>
     <div class="govuk-grid-column-one-third govuk-!-text-align-right">
-      {% if project.owner == request.user %}
+      {% if project.owner == request.user or request.user.is_superuser %}
         <a class="govuk-link"
            href="{% url 'projects:project_edit' project.uuid %}"
            aria-label="Edit project description">Edit</a>
