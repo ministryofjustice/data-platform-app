@@ -23,7 +23,8 @@
           color="blue">
     <link rel="apple-touch-icon"
           href="{% static 'assets/images/govuk-icon-180.png' %}">
-    <link rel="stylesheet" href="{% static 'assets/css/app.css' %}">
+    <link rel="stylesheet"
+          href="{% static 'assets/css/app.css' %}?v=help-chat-scroll">
     <meta property="og:image"
           content="{% static 'assets/images/govuk-opengraph-image.png' %}">
     <meta name="robots" content="noindex, nofollow" />
@@ -72,6 +73,9 @@
         <main class="govuk-main-wrapper" id="main-content" role="main">
           {% block content %}
           {% endblock content %}
+          {% if user.is_authenticated %}
+            {% include "includes/help_chat.html" with csrf_token=csrf_token only %}
+          {% endif %}
         </main>
       </div>
     {% endblock main %}
@@ -79,7 +83,7 @@
     {% block scripts %}
     {% endblock scripts %}
     <script type="module">
-        import App from "{% static 'assets/js/app.min.js' %}";
+        import App from "{% static 'assets/js/app.min.js' %}?v=help-chat-scroll";
         document.addEventListener('DOMContentLoaded', function() {
             App.init();
         });

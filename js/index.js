@@ -6,6 +6,7 @@ import AddAnotherAutocomplete from "./components/add-another-autocomplete/add-an
 import AutoSubmitSelect from "./components/auto-submit-select/auto-submit-select.js";
 import CopyButton from "./components/copy-button/copy-button.js";
 import EntraUserAutocomplete from "./components/entra-user-autocomplete/entra-user-autocomplete.js";
+import HelpChat from "./components/help-chat/help-chat.js";
 import UsageChart from "./components/usage-chart/usage-chart.js";
 import ViewToggle from "./components/view-toggle/view-toggle.js";
 
@@ -45,6 +46,7 @@ const App = {
     UsageChart.init();
     AddAnotherAutocomplete.init();
     ViewToggle.init();
+    HelpChat.init();
 
     document.body.addEventListener("htmx:afterSwap", function (event) {
       reinitialiseSwappedContent(event.detail.target);

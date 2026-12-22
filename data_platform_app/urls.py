@@ -33,6 +33,7 @@ from data_platform_app.views import (
     auth_callback,
     e2e_login,
     healthcheck,
+    help_chat_ask,
 )
 
 urlpatterns = [
@@ -59,6 +60,7 @@ urlpatterns = [
     ),
     path("admin/", admin.site.urls),
     path("healthcheck/", healthcheck, name="healthcheck"),
+    path("help-chat/ask/", help_chat_ask, name="help_chat_ask"),
     path("login/", login_not_required(azure_auth_login), name="login"),
     path("logout/", login_not_required(azure_auth_logout), name="logout"),
     path("sso/callback/", auth_callback, name="auth_callback"),

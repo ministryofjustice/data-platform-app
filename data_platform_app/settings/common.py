@@ -299,3 +299,9 @@ structlog.configure(
     logger_factory=structlog.stdlib.LoggerFactory(),
     cache_logger_on_first_use=True,
 )
+
+HELP_CHAT_GUIDE_URL = "https://user-guide.data-platform.service.justice.gov.uk/"
+HELP_CHAT_AI_GATEWAY_KEY = os.environ.get(
+    "HELP_CHAT_AI_GATEWAY_KEY"
+)  # restricted key, not the master key
+HELP_CHAT_MODEL = os.environ.get("HELP_CHAT_MODEL")  # model ID set per environment

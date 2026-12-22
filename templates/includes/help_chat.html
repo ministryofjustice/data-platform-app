@@ -1,0 +1,84 @@
+<button type="button"
+        class="govuk-button govuk-button--secondary app-help-chat__launcher"
+        aria-haspopup="dialog"
+        aria-controls="help-chat"
+        aria-expanded="false"
+        hidden>
+  <span aria-hidden="true">🧙‍♂️</span> Need help?
+</button>
+<dialog id="help-chat"
+        class="app-help-chat"
+        aria-labelledby="help-chat-title"
+        aria-describedby="help-chat-description">
+  <header class="app-help-chat__header">
+    <span class="app-help-chat__avatar" aria-hidden="true">🧙‍♂️</span>
+    <div>
+      <h2 id="help-chat-title">AI Gateway Assistant</h2>
+      <p>Your guide to the AI Gateway</p>
+    </div>
+    <form method="dialog">
+      <button type="submit"
+              class="app-help-chat__close"
+              aria-label="Close chat"
+              autofocus>
+        <svg width="20"
+             height="20"
+             viewBox="0 0 20 20"
+             fill="none"
+             aria-hidden="true">
+          <path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="3" />
+        </svg>
+      </button>
+    </form>
+  </header>
+  <div class="app-help-chat__body"
+       role="region"
+       aria-label="Chat transcript"
+       tabindex="0">
+    <p class="app-help-chat__message">
+      Hi! I'm your AI Gateway assistant.
+      <br>
+      How can I help you today?
+    </p>
+    <p class="govuk-visually-hidden" id="help-chat-description">
+      Answers are based on the Justice Data Platform user guide.
+    </p>
+    <div id="help-chat-messages"
+         role="log"
+         aria-live="polite"
+         aria-relevant="additions"></div>
+    <ul class="app-help-chat__suggestions" aria-label="Suggested questions">
+      <li>
+        <button type="button">How do I create an API key?</button>
+      </li>
+      <li>
+        <button type="button">Which models can I use?</button>
+      </li>
+      <li>
+        <button type="button">How do I rotate my API key?</button>
+      </li>
+    </ul>
+  </div>
+  <form class="app-help-chat__composer"
+        id="help-chat-form"
+        method="post"
+        action="{% url 'help_chat_ask' %}">
+    {% csrf_token %}
+    <label class="govuk-visually-hidden" for="help-chat-question">Ask a question</label>
+    <input id="help-chat-question"
+           name="question"
+           type="text"
+           maxlength="500"
+           placeholder="Ask a question..."
+           aria-describedby="help-chat-description">
+    <button type="submit" aria-label="Send question">
+      <svg width="24"
+           height="24"
+           viewBox="0 0 24 24"
+           fill="currentColor"
+           aria-hidden="true">
+        <path d="M0 1l24 11L0 23l6-11z" />
+      </svg>
+    </button>
+  </form>
+</dialog>

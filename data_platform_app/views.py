@@ -1,16 +1,20 @@
 import hmac
 
+import httpx
 import sentry_sdk
 from azure_auth.views import azure_auth_callback
 from django.conf import settings
 from django.contrib.auth import get_user_model, login
-from django.contrib.auth.decorators import login_not_required
+from django.contrib.auth.decorators import login_not_required, login_required
+from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.views.generic import TemplateView
+
+from data_platform_app.help_chat import answer_question
 
 
 @login_not_required
@@ -75,6 +79,36 @@ def healthcheck(request):
     Healthcheck view for the app.
     """
     return HttpResponse("OK")
+
+
+@login_required
+@require_POST
+def help_chat_ask(request: HttpRequest) -> JsonResponse:
+    """Answer an authenticated user's question from the published user guide."""
+    question = request.POST.get("question", "").strip()
+    if not question or len(question) > 500:
+        return JsonResponse(
+            {"error": "Enter a question of no more than 500 characters."},
+            status=400,
+        )
+
+    try:
+        result = answer_question(question)
+    except (
+        httpx.HTTPError,
+        IndexError,
+        KeyError,
+        TypeError,
+        ValueError,
+        ImproperlyConfigured,
+    ) as error:
+        sentry_sdk.capture_exception(error)
+        return JsonResponse(
+            {"error": "The assistant is temporarily unavailable. Please try again later."},
+            status=503,
+        )
+
+    return JsonResponse(result)
 
 
 @csrf_exempt

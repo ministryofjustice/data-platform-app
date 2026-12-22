@@ -1,9 +1,18 @@
-.PHONY: run install npm-install build-css build-js build-static lint format lint-templates format-templates test test-e2e start-ai-gateway stop-ai-gateway
+.PHONY: run dev watch-css watch-js install npm-install build-css build-js build-static lint format lint-templates format-templates test test-e2e start-ai-gateway stop-ai-gateway
 
 run:
 	uv run python manage.py makemigrations --check
 	uv run python manage.py migrate
 	uv run python manage.py runserver
+
+dev:
+	$(MAKE) -j3 run watch-css watch-js
+
+watch-css:
+	npm run css -- --watch
+
+watch-js:
+	npm run build:js -- --watch=forever
 
 install:
 	uv sync --locked

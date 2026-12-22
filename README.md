@@ -29,6 +29,11 @@
 
 7. Open the local URL shown in the terminal (usually `http://127.0.0.1:8000`).
 
+The **Need help?** button in the bottom-right corner opens the help chat window.
+The AI Gateway Assistant answers questions using the Justice Data Platform user
+guide. Configure `HELP_CHAT_MODEL` and `HELP_CHAT_AI_GATEWAY_KEY` in the
+environment to enable it. The key must be restricted to the configured model.
+
 ## Code quality
 
 To check code quality locally:
@@ -245,7 +250,11 @@ command locally; the template is maintained in GOV.UK Notify, not in this reposi
 
 Static assets are built as part of `make install` (this runs `make build-static`).
 
-If you change frontend assets during development:
+After `make install`, use `make dev` instead of `make run` to start Django
+and watch SCSS and JavaScript for changes. Refresh the browser after the
+watcher rebuilds the assets. The browser does not reload automatically.
+
+To rebuild assets manually:
 
 1. Rebuild CSS only:
 
@@ -253,13 +262,13 @@ If you change frontend assets during development:
    make build-css
    ```
 
-2. Rebuild JavaScript assets only:
+1. Rebuild JavaScript assets only:
 
    ```bash
    make build-js
    ```
 
-3. Rebuild everything under `static/assets`:
+1. Rebuild everything under `static/assets`:
 
    ```bash
    make build-static

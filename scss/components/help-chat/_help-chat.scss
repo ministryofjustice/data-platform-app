@@ -1,0 +1,201 @@
+@use "node_modules/govuk-frontend/dist/govuk" as *;
+
+$help-chat-navy: govuk-colour("blue");
+$help-chat-border: #c8d3e1;
+
+.app-help-chat__launcher,
+.app-help-chat {
+  position: absolute;
+  z-index: 10;
+  inset: auto govuk-spacing(3) govuk-spacing(3) auto;
+  margin: 0;
+}
+
+.app-help-chat__launcher {
+  width: auto;
+
+  &:active {
+    top: inherit;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.app-help-chat {
+  bottom: calc(2.5rem + #{2 * govuk-spacing(3)});
+  box-sizing: border-box;
+  width: 31rem;
+  max-width: calc(100% - #{2 * govuk-spacing(3)});
+  max-height: calc(min(100%, 100dvh, 38rem) - 2.5rem - #{3 * govuk-spacing(3)});
+  overflow: hidden;
+  padding: 0;
+  border: 2px solid $help-chat-border;
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow: 6px 6px 0 $help-chat-border;
+  color: #1d293b;
+  @include govuk-typography-common;
+  font-size: 1.375rem;
+  line-height: 1.3;
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  button {
+    font: inherit;
+  }
+
+  :is(button, input):focus-visible {
+    outline: 3px solid govuk-functional-colour("focus");
+    box-shadow: 0 0 0 2px govuk-functional-colour("text");
+  }
+
+  &__header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: govuk-spacing(3);
+    padding: govuk-spacing(3) govuk-spacing(4);
+    background: $help-chat-navy;
+    color: #fff;
+
+    h2 {
+      margin: 0;
+      font-size: 1.5rem;
+    }
+
+    p {
+      margin: govuk-spacing(1) 0 0;
+      color: #dce8f8;
+      font-size: 1.25rem;
+    }
+
+    form {
+      margin-left: auto;
+    }
+  }
+
+  &__avatar {
+    font-size: 2.5rem;
+  }
+
+  &__close,
+  &__composer button {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+  }
+
+  &__close {
+    cursor: pointer;
+  }
+
+  &__body {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: govuk-spacing(5) govuk-spacing(4) govuk-spacing(1);
+    overflow-wrap: anywhere;
+
+    &:focus-visible {
+      outline-offset: -3px;
+    }
+  }
+
+  &__message {
+    box-sizing: border-box;
+    min-height: 6.5rem;
+    margin: 0;
+    padding: govuk-spacing(2) govuk-spacing(4);
+    border-radius: 1rem;
+    background: #eef3f8;
+  }
+
+  &__message + &__message {
+    margin-top: govuk-spacing(4);
+  }
+
+  &__body > &__message {
+    margin-bottom: govuk-spacing(4);
+  }
+
+  &__sources {
+    margin: govuk-spacing(2) 0 0;
+    padding-left: govuk-spacing(4);
+    font-size: 1rem;
+  }
+
+  &__suggestions {
+    display: grid;
+    gap: govuk-spacing(2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    button {
+      width: 100%;
+      padding: govuk-spacing(1) govuk-spacing(4);
+      border: 2px solid #96a6bd;
+      border-radius: 0.75rem;
+      background: #fff;
+      color: #34445a;
+      cursor: pointer;
+      text-align: left;
+    }
+  }
+
+  &__composer {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    margin: govuk-spacing(3) govuk-spacing(4) govuk-spacing(6);
+    padding: govuk-spacing(1) govuk-spacing(2);
+    border: 2px solid $help-chat-border;
+    border-radius: 0.75rem;
+    background: #f5f7fa;
+    color: $help-chat-navy;
+
+    button {
+      cursor: pointer;
+    }
+
+    input {
+      flex: 1;
+      min-width: 0;
+      padding: govuk-spacing(1) govuk-spacing(2);
+      border: 0;
+      background: transparent;
+      font: inherit;
+      &::placeholder {
+        color: #596e88;
+      }
+    }
+  }
+
+  @media (max-width: 30rem) {
+    font-size: 1rem;
+
+    &__header,
+    &__body {
+      padding: govuk-spacing(3);
+    }
+
+    &__header h2,
+    &__header p {
+      font-size: 1rem;
+    }
+
+    &__composer {
+      margin: govuk-spacing(1) govuk-spacing(3) govuk-spacing(3);
+    }
+  }
+}
