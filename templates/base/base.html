@@ -57,6 +57,11 @@
     {% block nav %}
       {% include "includes/service_navigation.html" %}
     {% endblock nav %}
+    {% block phase_banner %}
+      {% if on_app_route %}
+        {% include "includes/phase_banner.html" %}
+      {% endif %}
+    {% endblock phase_banner %}
     {% if show_masthead %}
       {% include "includes/masthead.html" %}
     {% endif %}
