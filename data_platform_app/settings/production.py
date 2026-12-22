@@ -33,8 +33,12 @@ if os.environ.get("SENTRY_DSN"):
     ignore_logger("django_structlog.middlewares.request")
     sentry_sdk.init(
         dsn=os.environ.get("SENTRY_DSN"),
-        # Add data like request headers and IP for users;
-        # see https://docs.sentry.io/platforms/python/data-management/data-collected/ for more info
-        send_default_pii=True,
+        data_collection={
+            "database_query_data": False,
+            "stack_frame_variables": {
+                "mode": "denylist",
+                "terms": ["code"],
+            },
+        },
         environment=os.environ.get("APP_ENV", "production"),
     )
