@@ -19,10 +19,9 @@
   <h3 class="govuk-heading-s">Business unit</h3>
   <p class="govuk-body">{{ project.business_unit.name }}</p>
   <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
-  <h3 class="govuk-heading-s">About this project</h3>
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
-      <p class="govuk-body govuk-!-margin-bottom-0">{{ project.description }}</p>
+      <h3 class="govuk-heading-s">About this project</h3>
     </div>
     <div class="govuk-grid-column-one-third govuk-!-text-align-right">
       {% if project.owner == request.user or request.user.is_superuser %}
@@ -32,6 +31,7 @@
       {% endif %}
     </div>
   </div>
+  <p class="govuk-body govuk-!-margin-bottom-0">{{ project.description }}</p>
   <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
   <h3 class="govuk-heading-s">Project owner</h3>
   <p class="govuk-body">{{ project.owner.full_name }}</p>
