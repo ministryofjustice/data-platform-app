@@ -153,6 +153,10 @@ class ProjectEditView(
         owned_projects = Project.objects.filter(owner=self.request.user)
         return self.get_accessible_projects(owned_projects)
 
+    def form_valid(self, form):
+        self.request.session["success_message"] = {"heading": "Project updated"}
+        return super().form_valid(form)
+
 
 class ProjectCreateView(FormView):
     template_name = "projects/create.html"
