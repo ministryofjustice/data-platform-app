@@ -45,7 +45,7 @@ RUN --mount=type=cache,target=/root/.cache \
 
 ##### BUILD NODE
 
-FROM docker.io/library/node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build-node
+FROM docker.io/library/node:26.15.0-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS build-node
 
 # Alpine has no bash; fail on any error in multi-line RUN blocks
 SHELL ["/bin/sh", "-e", "-u", "-c"]
