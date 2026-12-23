@@ -61,7 +61,7 @@ urlpatterns = [
         AIModelAvailabilityView.as_view(),
         name="ai_model_availability",
     ),
-    path("metrics/", MetricsDashboardView.as_view(), name="metrics"),
+    path("app/ai-gateway-metrics/", MetricsDashboardView.as_view(), name="ai_gateway_metrics"),
     path("admin/", admin.site.urls),
     path("healthcheck/", healthcheck, name="healthcheck"),
     path("login/", login_not_required(azure_auth_login), name="login"),

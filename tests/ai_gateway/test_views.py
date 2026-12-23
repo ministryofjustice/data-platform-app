@@ -110,7 +110,7 @@ def metrics_dashboard_data():
 class TestMetricsDashboardView:
     def test_redirects_anonymous_user_to_login(self, client):
         with patch("ai_gateway.views.MetricsService.from_settings") as from_settings:
-            response = client.get(reverse("metrics"))
+            response = client.get(reverse("ai_gateway_metrics"))
 
         assert response.status_code == 302
         from_settings.assert_not_called()
@@ -122,7 +122,7 @@ class TestMetricsDashboardView:
         client.force_login(user)
 
         with patch("ai_gateway.views.MetricsService.from_settings") as from_settings:
-            response = client.get(reverse("metrics"))
+            response = client.get(reverse("ai_gateway_metrics"))
 
         assert response.status_code == 403
         from_settings.assert_not_called()
@@ -135,7 +135,7 @@ class TestMetricsDashboardView:
         service.get_metrics.return_value = metrics_dashboard_data()
 
         with patch.object(MetricsService, "from_settings", return_value=service):
-            response = client.get(reverse("metrics"))
+            response = client.get(reverse("ai_gateway_metrics"))
 
         assert response.status_code == 200
         assertTemplateUsed(response, "ai_gateway/metrics.html")
@@ -158,7 +158,7 @@ class TestMetricsDashboardView:
         service.get_metrics.return_value = metrics_dashboard_data()
 
         with patch.object(MetricsService, "from_settings", return_value=service):
-            response = client.get(reverse("metrics"))
+            response = client.get(reverse("ai_gateway_metrics"))
 
         assert response.status_code == 200
         assertTemplateUsed(response, "ai_gateway/metrics.html")
@@ -176,7 +176,7 @@ class TestMetricsDashboardView:
             patch.object(MetricsService, "from_settings", return_value=service),
             patch("ai_gateway.views.sentry_sdk.capture_exception") as capture_exception,
         ):
-            response = client.get(reverse("metrics"))
+            response = client.get(reverse("ai_gateway_metrics"))
 
         assert response.status_code == 200
         assertContains(response, "AI Gateway usage metrics are temporarily unavailable.")
